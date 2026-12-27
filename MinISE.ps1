@@ -3190,8 +3190,6 @@ function Show-AboutDialog {
         [void]$bannerStack.Children.Add($logoCard)
     }
 
-    [void]$bannerStack.Children.Add($logoCard)
-
     $titleStack = New-Object System.Windows.Controls.StackPanel
     $tMain = New-Object System.Windows.Controls.TextBlock
     $tMain.Text = "PowerShell 7 MinISE"
@@ -6183,6 +6181,7 @@ $Window.Add_Loaded({
         } catch {}
     }
 }
+
 
 
 

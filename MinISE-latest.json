@@ -1,9 +1,9 @@
 {
   "version": "2.19",
   "fileName": "MinISE.ps1",
-  "sha256": "ED5DACF46A23DE32B2849917F61320D9F1568CA1D3E8680EA39F08687B957486",
+  "sha256": "706B9CE5FED386512EB60FD9188353D958A51C96B351A43E551914D17A80417C",
   "iconSha256": "8D0842BC6728BF4002B4CC462A62F22C16FACC476C75885BF2BEF808C4709A9A",
-  "publishedAt": "2026-12-27T19:48:40Z",
+  "publishedAt": "2026-12-27T20:00:03Z",
   "downloadUrl": "https://github.com/coworkom/MinISE/releases/latest/download/MinISE.ps1",
   "notes": "Ajout du logo MinISE dans la fenetre About, credit Coworkom (MIT) et mise a jour du README."
 }
