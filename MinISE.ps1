@@ -4746,14 +4746,25 @@ function Update-EditorSyntaxErrors {
         }
     }
     if (-not $isPsFile) {
-        $Editor.SyntaxHighlighting = $null
+        if ($ext -eq '.py') {
+            if ($null -eq $Script:PySyntaxHighlighting) {
+                $pyXshd = '<SyntaxDefinition name="Python" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008"><Color name="Comment" foreground="#008000" fontStyle="italic" /><Color name="String" foreground="#A31515" /><Color name="Keyword" foreground="#0000FF" fontWeight="bold" /><Color name="BuiltIn" foreground="#2B91AF" /><Color name="Number" foreground="#098658" /><Color name="Decorator" foreground="#808000" /><RuleSet><Span color="Comment" begin="#" /><Span color="String" multiline="true" begin="&quot;&quot;&quot;" end="&quot;&quot;&quot;" /><Span color="String" multiline="true" begin="&#39;&#39;&#39;" end="&#39;&#39;&#39;" /><Span color="String" begin="&quot;" end="&quot;"><RuleSet><Span begin="\\" end="." /></RuleSet></Span><Span color="String" begin="&#39;" end="&#39;"><RuleSet><Span begin="\\" end="." /></RuleSet></Span><Rule color="Decorator">@[A-Za-z_][A-Za-z0-9_\.]*</Rule><Keywords color="Keyword"><Word>False</Word><Word>None</Word><Word>True</Word><Word>and</Word><Word>as</Word><Word>assert</Word><Word>async</Word><Word>await</Word><Word>break</Word><Word>class</Word><Word>continue</Word><Word>def</Word><Word>del</Word><Word>elif</Word><Word>else</Word><Word>except</Word><Word>finally</Word><Word>for</Word><Word>from</Word><Word>global</Word><Word>if</Word><Word>import</Word><Word>in</Word><Word>is</Word><Word>lambda</Word><Word>nonlocal</Word><Word>not</Word><Word>or</Word><Word>pass</Word><Word>raise</Word><Word>return</Word><Word>try</Word><Word>while</Word><Word>with</Word><Word>yield</Word><Word>match</Word><Word>case</Word></Keywords><Keywords color="BuiltIn"><Word>print</Word><Word>len</Word><Word>range</Word><Word>str</Word><Word>int</Word><Word>float</Word><Word>list</Word><Word>dict</Word><Word>set</Word><Word>tuple</Word><Word>bool</Word><Word>open</Word><Word>type</Word><Word>isinstance</Word><Word>enumerate</Word><Word>zip</Word><Word>map</Word><Word>filter</Word><Word>sum</Word><Word>min</Word><Word>max</Word><Word>abs</Word><Word>round</Word><Word>sorted</Word><Word>input</Word><Word>self</Word><Word>super</Word><Word>Exception</Word></Keywords><Rule color="Number">\b0[xX][0-9a-fA-F]+\b|\b\d+(\.\d+)?([eE][+-]?\d+)?\b</Rule></RuleSet></SyntaxDefinition>'
+                $xr = [System.Xml.XmlReader]::Create([System.IO.StringReader]::new($pyXshd))
+                try {
+                    $Script:PySyntaxHighlighting = [ICSharpCode.AvalonEdit.Highlighting.Xshd.HighlightingLoader]::Load($xr, [ICSharpCode.AvalonEdit.Highlighting.HighlightingManager]::Instance)
+                } finally { $xr.Dispose() }
+            }
+            $Editor.SyntaxHighlighting = $Script:PySyntaxHighlighting
+        } else {
+            $Editor.SyntaxHighlighting = $null
+        }
         $renderer.SetErrors([MinIseSyntaxError[]]@())
         $Editor.TextArea.TextView.InvalidateLayer([ICSharpCode.AvalonEdit.Rendering.KnownLayer]::Selection)
         if ($StatusText.Text -like "Syntax:*" -or $StatusText.Text -like "Syntaxe :*") {
             $StatusText.Text = "Ready | PS $($PSVersionTable.PSVersion)"
         }
         return
-    } elseif ($null -eq $Editor.SyntaxHighlighting -and $null -ne $Script:PsSyntaxHighlighting) {
+    } elseif ($null -ne $Script:PsSyntaxHighlighting -and $Editor.SyntaxHighlighting -ne $Script:PsSyntaxHighlighting) {
         $Editor.SyntaxHighlighting = $Script:PsSyntaxHighlighting
     }
 
@@ -5021,7 +5032,31 @@ function Invoke-EditorCode {
             $code = $editor.Text
             $startLine = 1
             $tabName = (Get-TabTitle -Tab $currentTab).TrimEnd('*')
-            Invoke-PowerShellCommand -Code $code -StartLine $startLine -SourceTab $currentTab -ScriptLabel $tabName
+
+            # Detection fichier Python (.py) -> execution via python/py dans la console MinISE
+            $pyPath = $null
+            foreach ($cand in @($editor.Tag, $currentTab.Tag, $currentTab.ToolTip)) {
+                if ($cand -is [string] -and -not [string]::IsNullOrWhiteSpace($cand)) { $pyPath = $cand; break }
+                elseif ($null -ne $cand -and $cand.PSObject.Properties['FilePath'] -and $cand.FilePath) { $pyPath = [string]$cand.FilePath; break }
+                elseif ($null -ne $cand -and $cand.PSObject.Properties['Path'] -and $cand.Path) { $pyPath = [string]$cand.Path; break }
+            }
+            $isPy = ($tabName -like '*.py') -or ($pyPath -and [System.IO.Path]::GetExtension($pyPath.Trim().TrimEnd('*')).ToLowerInvariant() -eq '.py')
+
+            if ($isPy) {
+                $useSaved = ($pyPath -and (Test-Path -LiteralPath $pyPath) -and -not $editor.IsModified)
+                if ($useSaved) {
+                    $esc = $pyPath.Replace("'", "''")
+                    $pyCmd = "`$py = Get-Command python, py -ErrorAction SilentlyContinue | Select-Object -First 1; if (-not `$py) { Write-Error 'Python introuvable dans le PATH.' } else { `$env:PYTHONIOENCODING='utf-8'; & `$py.Source -u '$esc' }"
+                } else {
+                    $tmpPy = Join-Path ([System.IO.Path]::GetTempPath()) ("MinISE_" + [guid]::NewGuid().ToString('N') + ".py")
+                    [System.IO.File]::WriteAllText($tmpPy, $code, [System.Text.UTF8Encoding]::new($false))
+                    $esc = $tmpPy.Replace("'", "''")
+                    $pyCmd = "`$py = Get-Command python, py -ErrorAction SilentlyContinue | Select-Object -First 1; try { if (-not `$py) { Write-Error 'Python introuvable dans le PATH.' } else { `$env:PYTHONIOENCODING='utf-8'; & `$py.Source -u '$esc' } } finally { Remove-Item -LiteralPath '$esc' -Force -ErrorAction SilentlyContinue }"
+                }
+                Invoke-PowerShellCommand -Code $pyCmd -StartLine 1 -SourceTab $currentTab -ScriptLabel $tabName
+            } else {
+                Invoke-PowerShellCommand -Code $code -StartLine $startLine -SourceTab $currentTab -ScriptLabel $tabName
+            }
         }
     }
     catch {

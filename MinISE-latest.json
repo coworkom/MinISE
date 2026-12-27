@@ -1,9 +1,9 @@
 {
   "version": "2.20",
   "fileName": "MinISE.ps1",
-  "sha256": "66B71456C145F633568E8037E883260EFF269DB4C0B52A177C0CC68C7A2CC2E2",
+  "sha256": "B278D16EA0C3BB0A9B4231BF6538D1DB9655D75824DCDF08FD32F0125C5DDF26",
   "iconSha256": "8D0842BC6728BF4002B4CC462A62F22C16FACC476C75885BF2BEF808C4709A9A",
-  "publishedAt": "2026-12-27T20:47:09Z",
+  "publishedAt": "2026-12-27T20:56:04Z",
   "downloadUrl": "https://github.com/coworkom/MinISE/releases/latest/download/MinISE.ps1",
-  "notes": "Desactivation de la coloration et des soulignements d'erreurs PowerShell uniquement pour les fichiers disque non-PowerShell (.txt, .log, .md, etc.)."
+  "notes": "Ajout de l'execution Python sur F5 et de la coloration syntaxique Python pour les fichiers .py, et mode texte brut sans erreurs PS pour les autres fichiers non-PowerShell."
 }
