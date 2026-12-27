@@ -16,7 +16,8 @@
 Depuis PowerShell 5 ou PowerShell 7 :
 
 ```powershell
-irm [https://raw.githubusercontent.com/coworkom/MinISE/main/install.ps1](https://raw.githubusercontent.com/coworkom/MinISE/main/install.ps1) | iex
+irm https://raw.githubusercontent.com/coworkom/MinISE/main/install.ps1 | iex
+```
 
 
 ## Lancement
