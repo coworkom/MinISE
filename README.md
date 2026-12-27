@@ -34,7 +34,7 @@ Si le fichier vient d'Internet, débloque-le d'abord avec `Unblock-File -Literal
 Get-FileHash -LiteralPath ".\MinISE.ps1" -Algorithm SHA256
 ```
 
-Empreinte attendue : `108F5E44E27A9D031737B413676B2484416965A3B20AED38F63BF6DF23A398CE`
+Empreinte attendue : `6B54D11495E3C6A071BF0ECFE00DBC78A1AA2690EBD4869382DD978A7FF7C382`
 
 ## Mises à jour (GitHub Releases)
 

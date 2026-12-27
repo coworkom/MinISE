@@ -4895,7 +4895,7 @@ public class MinIsePyIndentGuideRenderer : IBackgroundRenderer
     }
 }
 "@
-        Add-Type -TypeDefinition $guideCs -ReferencedAssemblies @(
+        Add-Type -TypeDefinition $guideCs -IgnoreWarnings -WarningAction SilentlyContinue -ReferencedAssemblies @(
             [ICSharpCode.AvalonEdit.TextEditor].Assembly.Location,
             [System.Windows.Media.DrawingContext].Assembly.Location,
             [System.Windows.Point].Assembly.Location,
