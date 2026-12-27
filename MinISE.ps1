@@ -161,10 +161,9 @@ try {
             </Grid.RowDefinitions>
 
             <DockPanel Grid.Row="0">
-                <Border DockPanel.Dock="Left" Background="White" CornerRadius="5" Padding="8,4" Margin="0,0,12,0" VerticalAlignment="Center">
                 <Image Name="SplashLogo" DockPanel.Dock="Left" Width="38" Height="38" Margin="0,0,12,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" Visibility="Collapsed"/>
                 <Border Name="SplashBadge" DockPanel.Dock="Left" Background="#FFFFFF" CornerRadius="6" Padding="8,5" Margin="0,0,12,0" VerticalAlignment="Center">
-                <TextBlock Text="PS7" FontFamily="Consolas" FontWeight="Bold" FontSize="15" Foreground="#1E293B"/>
+                    <TextBlock Text="PS7" FontFamily="Consolas" FontWeight="Bold" FontSize="15" Foreground="#1E293B"/>
                 </Border>
                 <Border DockPanel.Dock="Right" Background="$splashBadgeBg" CornerRadius="4" Padding="8,3" VerticalAlignment="Center">
                     <TextBlock Text="$splashModeText" Foreground="White" FontWeight="Bold" FontSize="10.5"/>
@@ -6194,6 +6193,7 @@ $Window.Add_Loaded({
         } catch {}
     }
 }
+
 
 
 
