@@ -1,8 +1,9 @@
 {
-  "version": "2.17",
+  "version": "2.18",
   "fileName": "MinISE.ps1",
-  "sha256": "6BFF8408F2183B9C3FBFF2F4A0DAC47AC1C7BE41B7409B418689D57B53194A4E",
-  "publishedAt": "2026-12-27T14:30:27Z",
+  "sha256": "A4F8584A784066E21AA49B07E5F349094B1880C016FB71BC2524F63E5AEC77AB",
+  "iconSha256": "8D0842BC6728BF4002B4CC462A62F22C16FACC476C75885BF2BEF808C4709A9A",
+  "publishedAt": "2026-12-27T15:44:12Z",
   "downloadUrl": "https://github.com/coworkom/MinISE/releases/latest/download/MinISE.ps1",
-  "notes": "v2.17 : chemin pwsh.exe alias/MSI dans StampWindow + retrait K_NAME et rafraichissement du titre."
+  "notes": "v2.18 : mise a jour auto de MinISE.ico (iconSha256) + correctif raccourcis et relance conhost --headless."
 }

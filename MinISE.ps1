@@ -6,7 +6,7 @@ param(
     [string[]]$FilePath
 )
 
-$Script:AppVersion = "2.17"
+$Script:AppVersion = "2.18"
 # Relais automatique vers la mise à jour utilisateur (%LocalAppData%) si plus récente que Program Files
 $userMinIse = Join-Path -Path $env:LOCALAPPDATA -ChildPath "MiniISE7\MinISE.ps1"
 if (-not [string]::IsNullOrWhiteSpace($PSCommandPath) -and
@@ -111,7 +111,7 @@ try {
     $icoBaseDir   = if ($PSScriptRoot) { $PSScriptRoot } else { [System.AppContext]::BaseDirectory }
     $icoCandidate = Join-Path $icoBaseDir "MinISE.ico"
     if (Test-Path -LiteralPath $icoCandidate) {
-        $Script:AppIconSource = [System.Windows.Media.Imaging.BitmapFrame]::Create([Uri]::new($icoCandidate, [UriKind]::Absolute))
+        $Script:AppIconSource = [System.Windows.Media.Imaging.BitmapFrame]::Create([System.IO.MemoryStream]::new([System.IO.File]::ReadAllBytes($icoCandidate)), [System.Windows.Media.Imaging.BitmapCreateOptions]::PreservePixelFormat, [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad)
     }
 } catch {}
 
@@ -1477,7 +1477,8 @@ $ConsoleBox          = $Window.FindName("ConsoleBox")
 $PromptInput         = $Window.FindName("PromptInput")
 $StatusAppMetrics    = $Window.FindName("StatusAppMetrics")
 $StatusScriptMetrics = $Window.FindName("StatusScriptMetrics")
-$StatusText          = $Window.FindName("StatusText")
+$StatusText          = $Window.FindName("StatusText")
+
 $StatusBadgeReadOnly = $Window.FindName("StatusBadgeReadOnly")
 $BdrBadgeReadOnly    = $Window.FindName("BdrBadgeReadOnly")
 $StatusBadgeSigned   = $Window.FindName("StatusBadgeSigned")
@@ -2566,6 +2567,63 @@ function Invoke-MinIseUpdateCheck {
     $manifestUrl = "$baseClean/MinISE-latest.json"
     $uaVer       = if ($Script:AppVersion) { $Script:AppVersion } else { "0.0" }
     $ghHeaders   = @{ "User-Agent" = "MinISE/$uaVer" }
+    function Sync-MiIconAsset {
+        param(
+            [string]$BaseClean,
+            [string]$TargetDir,
+            [string]$ExpectedSha,
+            [hashtable]$Headers,
+            [string]$ExtraDir,
+            [switch]$ForceIfNoHash
+        )
+        $icoPath = Join-Path -Path $TargetDir -ChildPath "MinISE.ico"
+        $exp     = if ($ExpectedSha) { $ExpectedSha.Trim().ToUpperInvariant() } else { "" }
+        if (Test-Path -LiteralPath $icoPath -PathType Leaf) {
+            if (-not $exp -and -not $ForceIfNoHash) { return $false }
+            if ($exp) {
+                $cur = (Get-FileHash -LiteralPath $icoPath -Algorithm SHA256).Hash.ToUpperInvariant()
+                if ($cur -eq $exp) { return $false }
+            }
+        }
+        if (-not (Test-Path -LiteralPath $TargetDir)) {
+            New-Item -ItemType Directory -Path $TargetDir -Force | Out-Null
+        }
+        $tmpIco = Join-Path ([System.IO.Path]::GetTempPath()) ("MinISE-ico_{0}.ico" -f [guid]::NewGuid().ToString("N"))
+        try {
+            Invoke-WebRequest -Uri "$BaseClean/MinISE.ico" -OutFile $tmpIco -TimeoutSec 15 -Headers $Headers -ErrorAction Stop
+            if ($exp) {
+                $got = (Get-FileHash -LiteralPath $tmpIco -Algorithm SHA256).Hash.ToUpperInvariant()
+                if ($got -ne $exp) { return $false }
+            }
+            Copy-Item -LiteralPath $tmpIco -Destination $icoPath -Force -ErrorAction Stop
+            try { Unblock-File -LiteralPath $icoPath -ErrorAction SilentlyContinue } catch {}
+            if ($ExtraDir -and ($ExtraDir -ne $TargetDir) -and (Test-Path -LiteralPath $ExtraDir)) {
+                $extraIco = Join-Path -Path $ExtraDir -ChildPath "MinISE.ico"
+                Copy-Item -LiteralPath $tmpIco -Destination $extraIco -Force -ErrorAction SilentlyContinue
+                try { Unblock-File -LiteralPath $extraIco -ErrorAction SilentlyContinue } catch {}
+            }
+            try {
+                $icoMs = [System.IO.MemoryStream]::new([System.IO.File]::ReadAllBytes($icoPath))
+                $Script:AppIconSource = [System.Windows.Media.Imaging.BitmapFrame]::Create(
+                    $icoMs,
+                    [System.Windows.Media.Imaging.BitmapCreateOptions]::PreservePixelFormat,
+                    [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad
+                )
+                if ($null -ne $Window) { $Window.Icon = $Script:AppIconSource }
+            } catch {}
+            try {
+                $ie4u = Join-Path $env:SystemRoot "System32\ie4uinit.exe"
+                if (Test-Path -LiteralPath $ie4u -PathType Leaf) {
+                    Start-Process -FilePath $ie4u -ArgumentList "-show" -WindowStyle Hidden -ErrorAction SilentlyContinue
+                }
+            } catch {}
+            return $true
+        } catch {
+            return $false
+        } finally {
+            Remove-Item -LiteralPath $tmpIco -Force -ErrorAction SilentlyContinue
+        }
+    }
 
     try {
         $tmpManifest = Join-Path ([System.IO.Path]::GetTempPath()) ("MinISE-latest_{0}.json" -f [guid]::NewGuid().ToString("N"))
@@ -2580,8 +2638,15 @@ function Invoke-MinIseUpdateCheck {
         $vRemote = [version](([string]$remote.version).Trim().TrimStart('v', 'V'))
 
         if ($vRemote -le $vLocal) {
+            $icoExpSha    = if ($remote.PSObject.Properties['iconSha256']) { [string]$remote.iconSha256 } else { "" }
+            $icoRefreshed = Sync-MiIconAsset -BaseClean $baseClean -TargetDir $AppDir -ExpectedSha $icoExpSha -Headers $ghHeaders -ExtraDir $DownloadDir
+            $upToDateMsg  = if ($icoRefreshed) {
+                "MinISE is up to date (v$($Script:AppVersion)).`n`nThe application icon (MinISE.ico) has been updated automatically."
+            } else {
+                "MinISE is up to date (v$($Script:AppVersion))."
+            }
             [System.Windows.MessageBox]::Show(
-                "MinISE is up to date (v$($Script:AppVersion)).",
+                $upToDateMsg,
                 "MinISE Update Check",
                 [System.Windows.MessageBoxButton]::OK,
                 [System.Windows.MessageBoxImage]::Information
@@ -2623,12 +2688,8 @@ function Invoke-MinIseUpdateCheck {
             Copy-Item -LiteralPath $tmpScript -Destination $fixedFile -Force
             try { Unblock-File -LiteralPath $fixedFile -ErrorAction SilentlyContinue } catch {}
 
-            $icoUrl    = "$baseClean/MinISE.ico"
-            $dstAppIco = Join-Path -Path $AppDir -ChildPath "MinISE.ico"
-            try {
-                Invoke-WebRequest -Uri $icoUrl -OutFile $dstAppIco -TimeoutSec 10 -Headers $ghHeaders -ErrorAction Stop
-                Unblock-File -LiteralPath $dstAppIco -ErrorAction SilentlyContinue
-            } catch {}
+            $icoExpSha = if ($remote.PSObject.Properties['iconSha256']) { [string]$remote.iconSha256 } else { "" }
+            [void](Sync-MiIconAsset -BaseClean $baseClean -TargetDir $AppDir -ExpectedSha $icoExpSha -Headers $ghHeaders -ExtraDir $DownloadDir -ForceIfNoHash)
 
             $selfUpdated = $false
             if (-not [string]::IsNullOrWhiteSpace($PSCommandPath) -and (Test-Path -LiteralPath $PSCommandPath)) {
@@ -2652,18 +2713,35 @@ function Invoke-MinIseUpdateCheck {
             Copy-Item -LiteralPath $srcIco -Destination $dstIco -Force -ErrorAction SilentlyContinue
         }
 
-        # Update per-user Start Menu shortcut if present
+        # Update per-user shortcuts (Start Menu + Desktop) preserving conhost --headless and AppUserModelID
         try {
+            $scPwsh = @(
+                (Join-Path $env:ProgramFiles "PowerShell\7\pwsh.exe"),
+                (Join-Path $env:LOCALAPPDATA "Microsoft\WindowsApps\pwsh.exe"),
+                (Get-Process -Id $PID).Path
+            ) | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) } | Select-Object -First 1
+            $scCon = Join-Path $env:SystemRoot "System32\conhost.exe"
+            $scIco = Join-Path -Path $AppDir -ChildPath "MinISE.ico"
+            $userLinks = @()
             $userStartMenu = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu"
-            $userLinks = Get-ChildItem -Path $userStartMenu -Filter "*MinISE*.lnk" -Recurse -ErrorAction SilentlyContinue
+            $smLinks = Get-ChildItem -Path $userStartMenu -Filter "*MinISE*.lnk" -Recurse -ErrorAction SilentlyContinue
+            if ($smLinks) { $userLinks += $smLinks }
+            $deskLnk = Join-Path ([Environment]::GetFolderPath("Desktop")) "MinISE.lnk"
+            if (Test-Path -LiteralPath $deskLnk -PathType Leaf) { $userLinks += Get-Item -LiteralPath $deskLnk }
             if ($userLinks) {
                 $wsh = New-Object -ComObject WScript.Shell
                 foreach ($lnk in $userLinks) {
+                    if (-not $lnk) { continue }
                     $sc = $wsh.CreateShortcut($lnk.FullName)
                     if ($sc.Arguments -match 'MinISE.*\.ps1') {
-                        $sc.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$fixedFile`" -HideConsole"
-                        $sc.WorkingDirectory = $env:USERPROFILE
+                        $sc.TargetPath       = $scCon
+                        $sc.Arguments        = '--headless "{0}" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{1}" -HideConsole' -f $scPwsh, $fixedFile
+                        $sc.WorkingDirectory = $AppDir
+                        $sc.IconLocation     = "$scIco,0"
                         $sc.Save()
+                        if ('MinIseTaskbar' -as [type]) {
+                            [void][MinIseTaskbar]::StampShortcut($lnk.FullName, "Coworkom.MinISE")
+                        }
                     }
                 }
             }
@@ -2706,17 +2784,22 @@ function Invoke-MinIseUpdateCheck {
                 }
             }
 
-            $pwshExe = (Get-Process -Id $PID).Path
+            $pwshExe = @(
+                (Join-Path $env:ProgramFiles "PowerShell\7\pwsh.exe"),
+                (Join-Path $env:LOCALAPPDATA "Microsoft\WindowsApps\pwsh.exe"),
+                (Get-Process -Id $PID).Path
+            ) | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) } | Select-Object -First 1
+            $conExe = Join-Path $env:SystemRoot "System32\conhost.exe"
             $relaunchTarget = if (-not [string]::IsNullOrWhiteSpace($PSCommandPath) -and (Test-Path -LiteralPath $PSCommandPath) -and ((Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash -eq $remote.sha256)) {
                 $PSCommandPath
             } else {
                 $fixedFile
             }
-            $argList = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$relaunchTarget`"", "-HideConsole")
+            $argList = @("--headless", "`"$pwshExe`"", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", "`"$relaunchTarget`"", "-HideConsole")
             foreach ($op in $openPaths) {
                 $argList += "`"$op`""
             }
-            Start-Process -FilePath $pwshExe -ArgumentList $argList -WorkingDirectory $env:USERPROFILE
+            Start-Process -FilePath $conExe -ArgumentList $argList -WorkingDirectory $AppDir
             if ($null -ne $OwnerDialog) { try { $OwnerDialog.Close() } catch {} }
             $Window.Close()
         }

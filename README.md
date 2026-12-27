@@ -2,7 +2,7 @@
 
 Éditeur de scripts léger en **PowerShell 7** et **WPF** (coloration **AvalonEdit**), conçu pour l'exécution rapide (`F5` / `F8`) avec hôte `PSHost` personnalisé.
 
-* Version : **2.17**
+* Version : **2.18**
 * Licence : **MIT** (voir [`LICENSE`](LICENSE))
 * Composant tiers : **AvalonEdit** (v6.3.0.90) — licence **MIT**
 
@@ -19,13 +19,13 @@ pwsh.exe -NoProfile -ExecutionPolicy Bypass -File ".\MinISE.ps1" -HideConsole
 
 Si le fichier vient d'Internet, débloque-le d'abord avec `Unblock-File -LiteralPath ".\MinISE.ps1"` (idem pour la DLL).
 
-## Vérification SHA-256 (v2.17)
+## Vérification SHA-256 (v2.18)
 
 ```powershell
 Get-FileHash -LiteralPath ".\MinISE.ps1" -Algorithm SHA256
 ```
 
-Empreinte attendue : `6BFF8408F2183B9C3FBFF2F4A0DAC47AC1C7BE41B7409B418689D57B53194A4E`
+Empreinte attendue : `A4F8584A784066E21AA49B07E5F349094B1880C016FB71BC2524F63E5AEC77AB`
 
 ## Mises à jour (GitHub Releases)
 
