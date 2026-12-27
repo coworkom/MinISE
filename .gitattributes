@@ -1,4 +1,4 @@
-$gitattributes = @'
+﻿$attr = @"
 * text=auto eol=lf
 *.ps1 text eol=lf
 *.json text eol=lf
@@ -9,10 +9,11 @@ $gitattributes = @'
 *.ico binary
 *.dll binary
 *.png binary
-'@ -replace "\r\n", "`n"
+"@ -replace "`r`n", "`n"
 
 [System.IO.File]::WriteAllText(
     "C:\DEV\MinISE-GitHub\.gitattributes",
-    $gitattributes + "`n",
+    $attr.TrimEnd() + "`n",
     [System.Text.UTF8Encoding]::new($false)
 )
+

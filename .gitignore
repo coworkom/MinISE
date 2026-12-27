@@ -30,3 +30,9 @@ Desktop.ini
 .vscode/
 *.bak*
 Publish-MinISE.ps1
+Archives/
+*.odt
+test.py
+Gen_icone_png2ico.ps1
+New-MinIseIcon.ps1
+update.ps1
