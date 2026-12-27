@@ -9,16 +9,16 @@ if ($PSVersionTable.PSVersion.Major -lt 6) {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 }
 
-# 2. Trouver PowerShell 7 (ou l'installer via winget si absent)
+# 2. Trouver PowerShell 7 (preferer MSI, sinon alias WindowsApps; sinon winget)
 function Get-MiPwshPath {
-    $miCmd = Get-Command pwsh.exe -ErrorAction SilentlyContinue
-    if ($miCmd -and $miCmd.Source) { return $miCmd.Source }
     foreach ($miTry in @(
         (Join-Path $env:ProgramFiles "PowerShell\7\pwsh.exe"),
         (Join-Path $env:LOCALAPPDATA "Microsoft\WindowsApps\pwsh.exe")
     )) {
         if ($miTry -and (Test-Path -LiteralPath $miTry -PathType Leaf)) { return $miTry }
     }
+    $miCmd = Get-Command pwsh.exe -ErrorAction SilentlyContinue
+    if ($miCmd -and $miCmd.Source) { return $miCmd.Source }
     return $null
 }
 
@@ -111,29 +111,35 @@ public static class MinIseLnk {
 '@
 }
 
-# 5. Creer les raccourcis (Bureau + Menu Demarrer) sans fenetre noire
-$miConhost = Join-Path $env:SystemRoot "System32\conhost.exe"
-$miPs1Path = Join-Path $miDir "MinISE.ps1"
-$miIcoPath = Join-Path $miDir "MinISE.ico"
-$miArgs    = '--headless "{0}" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{1}" -HideConsole' -f $miPwsh, $miPs1Path
-$miShell   = New-Object -ComObject WScript.Shell
-
+# 5. Recreer proprement les raccourcis (Bureau + Menu Demarrer) sans fenetre noire
+$miConhost  = Join-Path $env:SystemRoot "System32\conhost.exe"
+$miPs1Path  = Join-Path $miDir "MinISE.ps1"
+$miIcoPath  = Join-Path $miDir "MinISE.ico"
+$miArgs     = '--headless "{0}" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{1}" -HideConsole' -f $miPwsh, $miPs1Path
+$miWsh      = New-Object -ComObject WScript.Shell
+$miSh       = New-Object -ComObject Shell.Application
 $miStartDir = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs"
 $miLnkList  = @(
     (Join-Path ([Environment]::GetFolderPath("Desktop")) "MinISE.lnk"),
     (Join-Path $miStartDir "MinISE.lnk")
 )
+
 foreach ($miLnkPath in $miLnkList) {
-    $miLnk = $miShell.CreateShortcut($miLnkPath)
+    if (Test-Path -LiteralPath $miLnkPath -PathType Leaf) {
+        Remove-Item -LiteralPath $miLnkPath -Force -ErrorAction SilentlyContinue
+    }
+    $miLnk = $miWsh.CreateShortcut($miLnkPath)
     $miLnk.TargetPath       = $miConhost
     $miLnk.Arguments        = $miArgs
     $miLnk.WorkingDirectory = $miDir
     $miLnk.IconLocation     = "$miIcoPath,0"
     $miLnk.Description      = "PowerShell 7 MinISE v$($miMan.version)"
     $miLnk.Save()
-    [void][MinIseLnk]::StampShortcut($miLnkPath, $miAppId)
+
+    $miHr    = [MinIseLnk]::StampShortcut($miLnkPath, $miAppId)
+    $miChkId = $miSh.Namespace((Split-Path -Parent $miLnkPath)).ParseName((Split-Path -Leaf $miLnkPath)).ExtendedProperty("System.AppUserModel.ID")
+    Write-Host ("[OK] {0} | hr=0x{1:X8} | AppID='{2}'" -f $miLnkPath, $miHr, $miChkId) -ForegroundColor Green
 }
 
 Write-Host ""
 Write-Host "[OK] MinISE v$($miMan.version) installe dans : $miDir" -ForegroundColor Green
-Write-Host "[OK] Raccourcis crees (Bureau + Menu Demarrer) avec logo et lancement masque." -ForegroundColor Green

@@ -1,8 +1,8 @@
 {
-  "version": "2.16",
+  "version": "2.17",
   "fileName": "MinISE.ps1",
-  "sha256": "D15B7240A017A4FF8D3C6C9E8D1BE645648C19D758B8C14DA20C5A51BA28AD2A",
-  "publishedAt": "2026-12-27T13:51:48Z",
+  "sha256": "6BFF8408F2183B9C3FBFF2F4A0DAC47AC1C7BE41B7409B418689D57B53194A4E",
+  "publishedAt": "2026-12-27T14:30:27Z",
   "downloadUrl": "https://github.com/coworkom/MinISE/releases/latest/download/MinISE.ps1",
-  "notes": "v2.16 : AppUserModelID pour regrouper l'icone dans la barre des taches."
+  "notes": "v2.17 : chemin pwsh.exe alias/MSI dans StampWindow + retrait K_NAME et rafraichissement du titre."
 }

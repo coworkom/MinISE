@@ -6,7 +6,7 @@ param(
     [string[]]$FilePath
 )
 
-$Script:AppVersion = "2.16"
+$Script:AppVersion = "2.17"
 # Relais automatique vers la mise à jour utilisateur (%LocalAppData%) si plus récente que Program Files
 $userMinIse = Join-Path -Path $env:LOCALAPPDATA -ChildPath "MiniISE7\MinISE.ps1"
 if (-not [string]::IsNullOrWhiteSpace($PSCommandPath) -and
@@ -73,7 +73,7 @@ public static class MinIseTaskbar {
         if (hr != 0 || s == null) return hr;
         try {
             hr = SetStr(s, K_ID, id); if (hr != 0) return hr;
-            SetStr(s, K_CMD, cmd); SetStr(s, K_ICO, ico + ",0"); SetStr(s, K_NAME, name);
+            SetStr(s, K_CMD, cmd); SetStr(s, K_ICO, ico + ",0"); // SetStr(s, K_NAME, name);
             return s.Commit();
         } finally { Marshal.ReleaseComObject(s); }
     }
@@ -6045,11 +6045,23 @@ $Window.Add_SourceInitialized({
     param($miSender, $miArgs)
     if (-not $miSelfPath) { return }
     $miHwnd = ([System.Windows.Interop.WindowInteropHelper]::new($miSender)).Handle
-    $miPwsh = (Get-Process -Id $PID).Path
+    $miPwsh = @(
+        (Join-Path $env:ProgramFiles "PowerShell\7\pwsh.exe"),
+        (Join-Path $env:LOCALAPPDATA "Microsoft\WindowsApps\pwsh.exe"),
+        (Get-Process -Id $PID).Path
+    ) | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) } | Select-Object -First 1
     $miCon  = Join-Path $env:SystemRoot "System32\conhost.exe"
     $miIco  = Join-Path (Split-Path -Parent $miSelfPath) "MinISE.ico"
     $miCmd  = '"{0}" --headless "{1}" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{2}" -HideConsole' -f $miCon, $miPwsh, $miSelfPath
     [void][MinIseTaskbar]::StampWindow($miHwnd, "Coworkom.MinISE", $miCmd, $miIco, "MinISE")
+})
+$Window.Add_Loaded({
+    param($miSender, $miArgs)
+    $miTitleRefresh = $miSender.Title
+    if ($miTitleRefresh) {
+        $miSender.Title = $miTitleRefresh + " "
+        $miSender.Title = $miTitleRefresh
+    }
 })
 [void]$Window.ShowDialog()
 
