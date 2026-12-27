@@ -4755,8 +4755,14 @@ function Update-EditorSyntaxErrors {
                 } finally { $xr.Dispose() }
             }
             $Editor.SyntaxHighlighting = $Script:PySyntaxHighlighting
+            foreach ($br in $Editor.TextArea.TextView.BackgroundRenderers) { if ($br.GetType().Name -eq "MinIsePyIndentGuideRenderer") { $br.Enabled = $true } }; $Editor.TextArea.TextView.InvalidateLayer([ICSharpCode.AvalonEdit.Rendering.KnownLayer]::Background)
+            $Editor.Options.ShowSpaces = $true
+            $Editor.Options.ShowTabs = $true
         } else {
             $Editor.SyntaxHighlighting = $null
+            foreach ($br in $Editor.TextArea.TextView.BackgroundRenderers) { if ($br.GetType().Name -eq "MinIsePyIndentGuideRenderer") { $br.Enabled = $false } }; $Editor.TextArea.TextView.InvalidateLayer([ICSharpCode.AvalonEdit.Rendering.KnownLayer]::Background)
+            $Editor.Options.ShowSpaces = $false
+            $Editor.Options.ShowTabs = $false
         }
         $renderer.SetErrors([MinIseSyntaxError[]]@())
         $Editor.TextArea.TextView.InvalidateLayer([ICSharpCode.AvalonEdit.Rendering.KnownLayer]::Selection)
@@ -4766,6 +4772,9 @@ function Update-EditorSyntaxErrors {
         return
     } elseif ($null -ne $Script:PsSyntaxHighlighting -and $Editor.SyntaxHighlighting -ne $Script:PsSyntaxHighlighting) {
         $Editor.SyntaxHighlighting = $Script:PsSyntaxHighlighting
+foreach ($br in $Editor.TextArea.TextView.BackgroundRenderers) { if ($br.GetType().Name -eq "MinIsePyIndentGuideRenderer") { $br.Enabled = $false } }; $Editor.TextArea.TextView.InvalidateLayer([ICSharpCode.AvalonEdit.Rendering.KnownLayer]::Background)
+        $Editor.Options.ShowSpaces = $false
+        $Editor.Options.ShowTabs = $false
     }
 
     try {
@@ -4831,6 +4840,69 @@ function Add-EditorTab {
     $editor.SyntaxHighlighting = $PsHighlighting
     $editor.Options.IndentationSize = 4
     $editor.Options.ConvertTabsToSpaces = $true
+    if (-not ('MinIsePyIndentGuideRenderer' -as [type])) {
+        $guideCs = @"
+using System;
+using System.Windows;
+using System.Windows.Media;
+using ICSharpCode.AvalonEdit.Rendering;
+
+public class MinIsePyIndentGuideRenderer : IBackgroundRenderer
+{
+    public bool Enabled { get; set; }
+    private static readonly Pen GuidePen;
+
+    static MinIsePyIndentGuideRenderer()
+    {
+        var brush = new SolidColorBrush(Color.FromArgb(75, 130, 130, 130));
+        brush.Freeze();
+        GuidePen = new Pen(brush, 1.0);
+        GuidePen.Freeze();
+    }
+
+    public KnownLayer Layer { get { return KnownLayer.Background; } }
+
+    public void Draw(TextView textView, DrawingContext drawingContext)
+    {
+        if (!Enabled || !textView.VisualLinesValid || textView.Document == null) return;
+        double spaceWidth = textView.WideSpaceWidth;
+        if (spaceWidth <= 0) return;
+
+        foreach (VisualLine vl in textView.VisualLines)
+        {
+            if (vl.FirstDocumentLine == null) continue;
+            string lineText = textView.Document.GetText(vl.FirstDocumentLine.Offset, vl.FirstDocumentLine.Length);
+            int spaces = 0;
+            for (int i = 0; i < lineText.Length; i++)
+            {
+                if (lineText[i] == ' ') spaces++;
+                else if (lineText[i] == '\t') spaces += 4;
+                else break;
+            }
+            if (spaces < 4) continue;
+
+            double yTop = vl.VisualTop - textView.VerticalOffset;
+            double yBot = yTop + vl.Height;
+            for (int col = 4; col <= spaces; col += 4)
+            {
+                double x = Math.Floor(col * spaceWidth - textView.HorizontalOffset) + 0.5;
+                if (x > 0)
+                {
+                    drawingContext.DrawLine(GuidePen, new Point(x, yTop), new Point(x, yBot));
+                }
+            }
+        }
+    }
+}
+"@
+        Add-Type -TypeDefinition $guideCs -ReferencedAssemblies @(
+            [ICSharpCode.AvalonEdit.TextEditor].Assembly.Location,
+            [System.Windows.Media.DrawingContext].Assembly.Location,
+            [System.Windows.Point].Assembly.Location,
+            [System.Windows.UIElement].Assembly.Location
+        )
+    }
+    $editor.TextArea.TextView.BackgroundRenderers.Add((New-Object 'MinIsePyIndentGuideRenderer'))
     $editor.Options.IndentationSize = 4
 
     # PythonAutoIndent : auto-indentation (+4 espaces apres ':') sur Entree pour les fichiers .py

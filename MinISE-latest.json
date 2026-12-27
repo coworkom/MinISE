@@ -1,9 +1,9 @@
 {
   "version": "2.20",
   "fileName": "MinISE.ps1",
-  "sha256": "D45E0C742FC92D13951291ACAAB65A28B19336AC4EB57626E1E59898BBA41230",
+  "sha256": "108F5E44E27A9D031737B413676B2484416965A3B20AED38F63BF6DF23A398CE",
   "iconSha256": "8D0842BC6728BF4002B4CC462A62F22C16FACC476C75885BF2BEF808C4709A9A",
-  "publishedAt": "2026-12-27T21:09:04Z",
+  "publishedAt": "2026-12-27T21:13:02Z",
   "downloadUrl": "https://github.com/coworkom/MinISE/releases/latest/download/MinISE.ps1",
-  "notes": "Ajout du support Python (.py) : execution complete (F5) et selection/ligne (F8 avec dedent) en UTF-8, coloration syntaxique AvalonEdit, auto-indentation (+4 espaces apres ':'), filtrage du faux alias WindowsApps et filtres Ouvrir/Enregistrer (.py, .txt). Mode texte brut sans erreurs PowerShell pour les fichiers disque non-PowerShell."
+  "notes": "Ajout du support Python (.py) : execution complete (F5) et selection/ligne (F8 avec dedent) en UTF-8, coloration syntaxique AvalonEdit, auto-indentation (+4 espaces apres ':'), guides verticaux d'indentation tous les 4 espaces, filtrage du faux alias WindowsApps et filtres Ouvrir/Enregistrer (.py, .txt). Mode texte brut sans erreurs PowerShell pour les fichiers disque non-PowerShell."
 }
