@@ -1,11 +1,11 @@
-# MinISE
+﻿# MinISE
 
 Lightweight, portable PowerShell 7 ISE replacement built with WPF and AvalonEdit. No Electron, no heavy installer.
 
 ## Install
 
 ```powershell
-irm ("ht" + "tps://raw.githubusercontent.com/coworkom/MinISE/main/install.ps1") | iex
+irm https://raw.githubusercontent.com/coworkom/MinISE/main/install.ps1 | iex
 ```
 
 ## Features
@@ -20,3 +20,4 @@ irm ("ht" + "tps://raw.githubusercontent.com/coworkom/MinISE/main/install.ps1") 
 - Requirements: Windows 10/11 or Server, PowerShell 7 (`pwsh`). Optional: Python 3 in `PATH`.
 - Download `MinISE.ps1`, `ICSharpCode.AvalonEdit.dll`, and `MinISE.ico` from [Releases](https://github.com/coworkom/MinISE/releases/latest), or run `install.ps1`.
 - Launch with `pwsh -File .\MinISE.ps1`.
+
