@@ -1,0 +1,30 @@
+# Sauvegardes et fichiers de travail
+*.bak
+*.bak_*
+*.xcf
+audit-nettoyage.txt
+contexte-passe*.txt
+
+# Certificats et secrets
+*.pfx
+*.pfx.pwd
+*.pwd
+*.p12
+*.cer
+*.crt
+*.key
+*.pem
+
+# Execution locale et journaux
+Logs/
+*.log
+Updates/
+Archive/
+config.json
+*.tmp
+
+# Systeme et editeur
+Thumbs.db
+Desktop.ini
+.DS_Store
+.vscode/

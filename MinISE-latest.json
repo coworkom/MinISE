@@ -1,0 +1,8 @@
+{
+  "version": "2.15",
+  "fileName": "MinISE.ps1",
+  "sha256": "24F680627B77C952E544FF33637DF9C2D8E7E927DEC0C60203B2BAB3404AAF84",
+  "publishedAt": "2026-12-27T12:24:21Z",
+  "downloadUrl": "https://github.com/coworkom/MinISE/releases/latest/download/MinISE.ps1",
+  "notes": "PowerShell 7 MinISE v2.15"
+}
