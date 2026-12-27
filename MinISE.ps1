@@ -6,7 +6,7 @@ param(
     [string[]]$FilePath
 )
 
-$Script:AppVersion = "2.19"
+$Script:AppVersion = "2.20"
 # Relais automatique vers la mise à jour utilisateur (%LocalAppData%) si plus récente que Program Files
 $userMinIse = Join-Path -Path $env:LOCALAPPDATA -ChildPath "MiniISE7\MinISE.ps1"
 if (-not [string]::IsNullOrWhiteSpace($PSCommandPath) -and
@@ -162,7 +162,9 @@ try {
 
             <DockPanel Grid.Row="0">
                 <Border DockPanel.Dock="Left" Background="White" CornerRadius="5" Padding="8,4" Margin="0,0,12,0" VerticalAlignment="Center">
-                    <TextBlock Text="PS7" FontFamily="Consolas" FontWeight="Bold" FontSize="15" Foreground="#1E293B"/>
+                <Image Name="SplashLogo" DockPanel.Dock="Left" Width="38" Height="38" Margin="0,0,12,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" Visibility="Collapsed"/>
+                <Border Name="SplashBadge" DockPanel.Dock="Left" Background="#FFFFFF" CornerRadius="6" Padding="8,5" Margin="0,0,12,0" VerticalAlignment="Center">
+                <TextBlock Text="PS7" FontFamily="Consolas" FontWeight="Bold" FontSize="15" Foreground="#1E293B"/>
                 </Border>
                 <Border DockPanel.Dock="Right" Background="$splashBadgeBg" CornerRadius="4" Padding="8,3" VerticalAlignment="Center">
                     <TextBlock Text="$splashModeText" Foreground="White" FontWeight="Bold" FontSize="10.5"/>
@@ -186,7 +188,18 @@ try {
 "@
     $splashReader = New-Object System.Xml.XmlNodeReader $SplashXaml
     $Script:SplashWindow = [Windows.Markup.XamlReader]::Load($splashReader)
-    if ($null -ne $Script:AppIconSource) { $Script:SplashWindow.Icon = $Script:AppIconSource }
+    if ($null -ne $Script:AppIconSource) {
+        $Script:SplashWindow.Icon = $Script:AppIconSource
+        $splashLogo  = $Script:SplashWindow.FindName("SplashLogo")
+        $splashBadge = $Script:SplashWindow.FindName("SplashBadge")
+        if ($null -ne $splashLogo) {
+            $splashLogo.Source     = $Script:AppIconSource
+            $splashLogo.Visibility = [System.Windows.Visibility]::Visible
+        }
+        if ($null -ne $splashBadge) {
+            $splashBadge.Visibility = [System.Windows.Visibility]::Collapsed
+        }
+    }
     $Script:SplashStatus = $Script:SplashWindow.FindName("SplashStatus")
     $Script:SplashWindow.Show()
     Update-SplashStatus -Message "Compilation des composants natifs..."
@@ -6181,6 +6194,7 @@ $Window.Add_Loaded({
         } catch {}
     }
 }
+
 
 
 
