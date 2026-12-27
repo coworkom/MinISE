@@ -1,9 +1,9 @@
 {
   "version": "2.20",
   "fileName": "MinISE.ps1",
-  "sha256": "9A2DF8E4826C6D1DD3C04BEBA8F3F3F60CDD9E635782336CD3A63BD0521DD29D",
+  "sha256": "66B71456C145F633568E8037E883260EFF269DB4C0B52A177C0CC68C7A2CC2E2",
   "iconSha256": "8D0842BC6728BF4002B4CC462A62F22C16FACC476C75885BF2BEF808C4709A9A",
-  "publishedAt": "2026-12-27T20:41:05Z",
+  "publishedAt": "2026-12-27T20:47:09Z",
   "downloadUrl": "https://github.com/coworkom/MinISE/releases/latest/download/MinISE.ps1",
-  "notes": "Desactivation de la coloration et des soulignements d'erreurs PowerShell pour les fichiers .txt et autres formats non-PowerShell."
+  "notes": "Desactivation de la coloration et des soulignements d'erreurs PowerShell uniquement pour les fichiers disque non-PowerShell (.txt, .log, .md, etc.)."
 }

@@ -4734,15 +4734,17 @@ function Update-EditorSyntaxErrors {
         }
     }
 
-    # Desactive coloration + soulignements pour tout fichier non-PowerShell
+    # Desactive coloration + soulignements uniquement pour un vrai fichier disque non-PowerShell
     $isPsFile = $true
     if (-not [string]::IsNullOrWhiteSpace($filePath)) {
-        $ext = [System.IO.Path]::GetExtension($filePath).ToLowerInvariant()
-        if ($ext -and $ext -notin @('.ps1', '.psm1', '.psd1', '.ps1xml', '.pssc')) {
-            $isPsFile = $false
+        $cleanPath = $filePath.Trim().TrimEnd('*').Trim()
+        if ($cleanPath -match '^[A-Za-z]:\\|^\\\\') {
+            $ext = [System.IO.Path]::GetExtension($cleanPath).ToLowerInvariant()
+            if ($ext -and $ext -notin @('.ps1', '.psm1', '.psd1', '.ps1xml', '.pssc')) {
+                $isPsFile = $false
+            }
         }
     }
-
     if (-not $isPsFile) {
         $Editor.SyntaxHighlighting = $null
         $renderer.SetErrors([MinIseSyntaxError[]]@())
