@@ -6,7 +6,7 @@ param(
     [string[]]$FilePath
 )
 
-$Script:AppVersion = "2.15"
+$Script:AppVersion = "2.16"
 # Relais automatique vers la mise à jour utilisateur (%LocalAppData%) si plus récente que Program Files
 $userMinIse = Join-Path -Path $env:LOCALAPPDATA -ChildPath "MiniISE7\MinISE.ps1"
 if (-not [string]::IsNullOrWhiteSpace($PSCommandPath) -and
@@ -21,6 +21,66 @@ if (-not [string]::IsNullOrWhiteSpace($PSCommandPath) -and
     } catch {}
 }
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Windows.Forms
+
+# Identite Windows commune (AppUserModelID) pour regrouper l'icone dans la barre des taches
+if (-not ('MinIseTaskbar' -as [type])) {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+
+public static class MinIseTaskbar {
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    struct PK { public Guid f; public uint p; public PK(string g, uint i) { f = new Guid(g); p = i; } }
+    [StructLayout(LayoutKind.Sequential)]
+    struct PV { public ushort vt, r1, r2, r3; public IntPtr ptr, ptr2; }
+    [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IPS {
+        [PreserveSig] int GetCount(out uint c);
+        [PreserveSig] int GetAt(uint i, out PK k);
+        [PreserveSig] int GetValue(ref PK k, out PV v);
+        [PreserveSig] int SetValue(ref PK k, ref PV v);
+        [PreserveSig] int Commit();
+    }
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    public static extern int SetCurrentProcessExplicitAppUserModelID(string id);
+    [DllImport("shell32.dll")]
+    static extern int SHGetPropertyStoreForWindow(IntPtr hwnd, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IPS s);
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    static extern int SHGetPropertyStoreFromParsingName(string path, IntPtr pbc, int flags, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IPS s);
+    [DllImport("ole32.dll")]
+    static extern int PropVariantClear(ref PV v);
+
+    static readonly Guid IID  = new Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99");
+    static readonly PK K_ID   = new PK("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3", 5);
+    static readonly PK K_CMD  = new PK("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3", 2);
+    static readonly PK K_ICO  = new PK("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3", 3);
+    static readonly PK K_NAME = new PK("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3", 4);
+
+    static int SetStr(IPS s, PK k, string val) {
+        PV v = new PV { vt = 31, ptr = Marshal.StringToCoTaskMemUni(val) };
+        try { return s.SetValue(ref k, ref v); } finally { PropVariantClear(ref v); }
+    }
+    public static int StampShortcut(string lnk, string id) {
+        IPS s; Guid g = IID;
+        int hr = SHGetPropertyStoreFromParsingName(lnk, IntPtr.Zero, 2, ref g, out s);
+        if (hr != 0 || s == null) return hr;
+        try { hr = SetStr(s, K_ID, id); return hr != 0 ? hr : s.Commit(); }
+        finally { Marshal.ReleaseComObject(s); }
+    }
+    public static int StampWindow(IntPtr hwnd, string id, string cmd, string ico, string name) {
+        IPS s; Guid g = IID;
+        int hr = SHGetPropertyStoreForWindow(hwnd, ref g, out s);
+        if (hr != 0 || s == null) return hr;
+        try {
+            hr = SetStr(s, K_ID, id); if (hr != 0) return hr;
+            SetStr(s, K_CMD, cmd); SetStr(s, K_ICO, ico + ",0"); SetStr(s, K_NAME, name);
+            return s.Commit();
+        } finally { Marshal.ReleaseComObject(s); }
+    }
+}
+'@
+}
+[void][MinIseTaskbar]::SetCurrentProcessExplicitAppUserModelID("Coworkom.MinISE")
 
 # Early log path & WPF Dispatcher guard (prevents Win32/HwndTarget message bursts from terminating pwsh.exe)
 $Script:EarlyAppDir   = Join-Path $env:LOCALAPPDATA "MiniISE7"
@@ -5980,6 +6040,17 @@ $Window.Add_ContentRendered({
     } catch {}
 })
 
+$miSelfPath = $PSCommandPath
+$Window.Add_SourceInitialized({
+    param($miSender, $miArgs)
+    if (-not $miSelfPath) { return }
+    $miHwnd = ([System.Windows.Interop.WindowInteropHelper]::new($miSender)).Handle
+    $miPwsh = (Get-Process -Id $PID).Path
+    $miCon  = Join-Path $env:SystemRoot "System32\conhost.exe"
+    $miIco  = Join-Path (Split-Path -Parent $miSelfPath) "MinISE.ico"
+    $miCmd  = '"{0}" --headless "{1}" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{2}" -HideConsole' -f $miCon, $miPwsh, $miSelfPath
+    [void][MinIseTaskbar]::StampWindow($miHwnd, "Coworkom.MinISE", $miCmd, $miIco, "MinISE")
+})
 [void]$Window.ShowDialog()
 
 } finally {

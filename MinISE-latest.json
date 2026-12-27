@@ -1,8 +1,8 @@
 {
-  "version": "2.15",
+  "version": "2.16",
   "fileName": "MinISE.ps1",
-  "sha256": "24F680627B77C952E544FF33637DF9C2D8E7E927DEC0C60203B2BAB3404AAF84",
-  "publishedAt": "2026-12-27T12:24:21Z",
+  "sha256": "D15B7240A017A4FF8D3C6C9E8D1BE645648C19D758B8C14DA20C5A51BA28AD2A",
+  "publishedAt": "2026-12-27T13:51:48Z",
   "downloadUrl": "https://github.com/coworkom/MinISE/releases/latest/download/MinISE.ps1",
-  "notes": "PowerShell 7 MinISE v2.15"
+  "notes": "v2.16 : AppUserModelID pour regrouper l'icone dans la barre des taches."
 }
