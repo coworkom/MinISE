@@ -1,4 +1,4 @@
-#Requires -Version 7.0
+﻿#Requires -Version 7.0
 param(
     [switch]$HideConsole,
 
@@ -6,7 +6,7 @@ param(
     [string[]]$FilePath
 )
 
-$Script:AppVersion = "2.18"
+$Script:AppVersion = "2.19"
 # Relais automatique vers la mise à jour utilisateur (%LocalAppData%) si plus récente que Program Files
 $userMinIse = Join-Path -Path $env:LOCALAPPDATA -ChildPath "MiniISE7\MinISE.ps1"
 if (-not [string]::IsNullOrWhiteSpace($PSCommandPath) -and
@@ -3161,20 +3161,35 @@ function Show-AboutDialog {
     $bannerStack.Orientation = [System.Windows.Controls.Orientation]::Horizontal
     $bannerStack.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
 
-    $logoCard = New-Object System.Windows.Controls.Border
-    $logoCard.Background = "#FFFFFF"
-    $logoCard.CornerRadius = New-Object System.Windows.CornerRadius(6)
-    $logoCard.Padding = New-Object System.Windows.Thickness(10, 6, 10, 6)
-    $logoCard.Margin = New-Object System.Windows.Thickness(0, 0, 14, 0)
-    $logoCard.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
+    if ($null -ne $Window.Icon) {
+        $dlg.Icon = $Window.Icon
+        $logoImg = New-Object System.Windows.Controls.Image
+        $logoImg.Source = $Window.Icon
+        $logoImg.Width = 40
+        $logoImg.Height = 40
+        $logoImg.Margin = New-Object System.Windows.Thickness(0, 0, 14, 0)
+        $logoImg.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
+        [System.Windows.Media.RenderOptions]::SetBitmapScalingMode($logoImg, [System.Windows.Media.BitmapScalingMode]::HighQuality)
+        [void]$bannerStack.Children.Add($logoImg)
+    }
+    else {
+        $logoCard = New-Object System.Windows.Controls.Border
+        $logoCard.Background = "#FFFFFF"
+        $logoCard.CornerRadius = New-Object System.Windows.CornerRadius(6)
+        $logoCard.Padding = New-Object System.Windows.Thickness(10, 6, 10, 6)
+        $logoCard.Margin = New-Object System.Windows.Thickness(0, 0, 14, 0)
+        $logoCard.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
 
-    $logoText = New-Object System.Windows.Controls.TextBlock
-    $logoText.Text = "PS7"
-    $logoText.FontFamily = "Consolas"
-    $logoText.FontWeight = "Bold"
-    $logoText.FontSize = 18
-    $logoText.Foreground = "#1E293B"
-    $logoCard.Child = $logoText
+        $logoText = New-Object System.Windows.Controls.TextBlock
+        $logoText.Text = "PS7"
+        $logoText.FontFamily = "Consolas"
+        $logoText.FontWeight = "Bold"
+        $logoText.FontSize = 18
+        $logoText.Foreground = "#1E293B"
+        $logoCard.Child = $logoText
+        [void]$bannerStack.Children.Add($logoCard)
+    }
+
     [void]$bannerStack.Children.Add($logoCard)
 
     $titleStack = New-Object System.Windows.Controls.StackPanel
@@ -3251,7 +3266,7 @@ function Show-AboutDialog {
     [void]$body.Children.Add($prefRow)
 
     $tbLicense = New-Object System.Windows.Controls.TextBlock
-    $tbLicense.Text = "Licensing & Credits:`n- PowerShell 7 MinISE: Open-source personal project.`n- Syntax editor component: AvalonEdit (ICSharpCode) - MIT License."
+    $tbLicense.Text = "Licensing & Credits:`n- PowerShell 7 MinISE: Open-source project by Coworkom (MIT License).`n- Syntax editor component: AvalonEdit (ICSharpCode) - MIT License."
     $tbLicense.TextWrapping = "Wrap"
     $tbLicense.FontSize = 11.5
     $tbLicense.Foreground = "#555555"
@@ -6168,5 +6183,6 @@ $Window.Add_Loaded({
         } catch {}
     }
 }
+
 
 
