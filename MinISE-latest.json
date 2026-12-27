@@ -1,9 +1,9 @@
 {
   "version": "2.20",
   "fileName": "MinISE.ps1",
-  "sha256": "F3EACDE5C9A95E5187C69974BAC1C1EBB42A55F3B92BD5C8DE01EA40C4D8632F",
+  "sha256": "9A2DF8E4826C6D1DD3C04BEBA8F3F3F60CDD9E635782336CD3A63BD0521DD29D",
   "iconSha256": "8D0842BC6728BF4002B4CC462A62F22C16FACC476C75885BF2BEF808C4709A9A",
-  "publishedAt": "2026-12-27T20:19:53Z",
+  "publishedAt": "2026-12-27T20:41:05Z",
   "downloadUrl": "https://github.com/coworkom/MinISE/releases/latest/download/MinISE.ps1",
-  "notes": "Affichage du logo MinISE en haute resolution sur la fenetre de demarrage et correctif d'ouverture de la fenetre About."
+  "notes": "Desactivation de la coloration et des soulignements d'erreurs PowerShell pour les fichiers .txt et autres formats non-PowerShell."
 }

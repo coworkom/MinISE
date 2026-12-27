@@ -1,4 +1,4 @@
-﻿#Requires -Version 7.0
+#Requires -Version 7.0
 param(
     [switch]$HideConsole,
 
@@ -4715,6 +4715,45 @@ function Update-EditorSyntaxErrors {
     if ($null -eq $Editor) { return }
     $renderer = $Script:SyntaxRenderers[$Editor]
     if ($null -eq $renderer) { return }
+
+    # Memorise la coloration PowerShell par defaut au premier passage
+    if ($null -eq $Script:PsSyntaxHighlighting -and $null -ne $Editor.SyntaxHighlighting) {
+        $Script:PsSyntaxHighlighting = $Editor.SyntaxHighlighting
+    }
+
+    # Recupere le chemin du fichier associe a l'onglet (Tag ou ToolTip)
+    $filePath = $null
+    $tab = $Tabs.Items | Where-Object { $_.Content -eq $Editor } | Select-Object -First 1
+    foreach ($candidate in @($Editor.Tag, $(if ($tab) { $tab.Tag }), $(if ($tab) { $tab.ToolTip }))) {
+        if ($candidate -is [string] -and -not [string]::IsNullOrWhiteSpace($candidate)) {
+            $filePath = $candidate; break
+        } elseif ($null -ne $candidate -and $candidate.PSObject.Properties['FilePath'] -and $candidate.FilePath) {
+            $filePath = [string]$candidate.FilePath; break
+        } elseif ($null -ne $candidate -and $candidate.PSObject.Properties['Path'] -and $candidate.Path) {
+            $filePath = [string]$candidate.Path; break
+        }
+    }
+
+    # Desactive coloration + soulignements pour tout fichier non-PowerShell
+    $isPsFile = $true
+    if (-not [string]::IsNullOrWhiteSpace($filePath)) {
+        $ext = [System.IO.Path]::GetExtension($filePath).ToLowerInvariant()
+        if ($ext -and $ext -notin @('.ps1', '.psm1', '.psd1', '.ps1xml', '.pssc')) {
+            $isPsFile = $false
+        }
+    }
+
+    if (-not $isPsFile) {
+        $Editor.SyntaxHighlighting = $null
+        $renderer.SetErrors([MinIseSyntaxError[]]@())
+        $Editor.TextArea.TextView.InvalidateLayer([ICSharpCode.AvalonEdit.Rendering.KnownLayer]::Selection)
+        if ($StatusText.Text -like "Syntax:*" -or $StatusText.Text -like "Syntaxe :*") {
+            $StatusText.Text = "Ready | PS $($PSVersionTable.PSVersion)"
+        }
+        return
+    } elseif ($null -eq $Editor.SyntaxHighlighting -and $null -ne $Script:PsSyntaxHighlighting) {
+        $Editor.SyntaxHighlighting = $Script:PsSyntaxHighlighting
+    }
 
     try {
         $text = $Editor.Text
