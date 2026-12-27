@@ -1,19 +1,7 @@
-﻿$attr = @"
 * text=auto eol=lf
 *.ps1 text eol=lf
 *.json text eol=lf
 *.md text eol=lf
-.gitignore text eol=lf
-.gitattributes text eol=lf
-
 *.ico binary
 *.dll binary
 *.png binary
-"@ -replace "`r`n", "`n"
-
-[System.IO.File]::WriteAllText(
-    "C:\DEV\MinISE-GitHub\.gitattributes",
-    $attr.TrimEnd() + "`n",
-    [System.Text.UTF8Encoding]::new($false)
-)
-
