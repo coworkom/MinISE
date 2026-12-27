@@ -1,9 +1,9 @@
 {
   "version": "2.20",
   "fileName": "MinISE.ps1",
-  "sha256": "15CB52F86E1756E8520CB221C1F89F64834971E344D01EAA09656D066F48BBAF",
+  "sha256": "F3EACDE5C9A95E5187C69974BAC1C1EBB42A55F3B92BD5C8DE01EA40C4D8632F",
   "iconSha256": "8D0842BC6728BF4002B4CC462A62F22C16FACC476C75885BF2BEF808C4709A9A",
-  "publishedAt": "2026-12-27T20:15:33Z",
+  "publishedAt": "2026-12-27T20:19:53Z",
   "downloadUrl": "https://github.com/coworkom/MinISE/releases/latest/download/MinISE.ps1",
-  "notes": "Affichage du logo MinISE sur la fenetre de demarrage et correctif d'ouverture de la fenetre About."
+  "notes": "Affichage du logo MinISE en haute resolution sur la fenetre de demarrage et correctif d'ouverture de la fenetre About."
 }

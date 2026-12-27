@@ -111,7 +111,13 @@ try {
     $icoBaseDir   = if ($PSScriptRoot) { $PSScriptRoot } else { [System.AppContext]::BaseDirectory }
     $icoCandidate = Join-Path $icoBaseDir "MinISE.ico"
     if (Test-Path -LiteralPath $icoCandidate) {
-        $Script:AppIconSource = [System.Windows.Media.Imaging.BitmapFrame]::Create([System.IO.MemoryStream]::new([System.IO.File]::ReadAllBytes($icoCandidate)), [System.Windows.Media.Imaging.BitmapCreateOptions]::PreservePixelFormat, [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad)
+        $icoMs = [System.IO.MemoryStream]::new([System.IO.File]::ReadAllBytes($icoCandidate))
+        $decoder = [System.Windows.Media.Imaging.BitmapDecoder]::Create(
+            $icoMs,
+            [System.Windows.Media.Imaging.BitmapCreateOptions]::PreservePixelFormat,
+            [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad
+        )
+        $Script:AppIconSource = $decoder.Frames | Sort-Object PixelWidth -Descending | Select-Object -First 1
     }
 } catch {}
 
@@ -6193,6 +6199,7 @@ $Window.Add_Loaded({
         } catch {}
     }
 }
+
 
 
 
