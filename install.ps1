@@ -1,4 +1,4 @@
-﻿# Installation automatique de PowerShell 7 MinISE
+# Installation automatique de PowerShell 7 MinISE
 $miRepo = "coworkom/MinISE"
 $miBase = "https://github.com/$miRepo/releases/latest/download"
 $miDir  = Join-Path $env:LOCALAPPDATA "MiniISE7"
