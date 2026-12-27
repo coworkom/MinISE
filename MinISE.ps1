@@ -5046,12 +5046,12 @@ function Invoke-EditorCode {
                 $useSaved = ($pyPath -and (Test-Path -LiteralPath $pyPath) -and -not $editor.IsModified)
                 if ($useSaved) {
                     $esc = $pyPath.Replace("'", "''")
-                    $pyCmd = "`$py = Get-Command python, py -ErrorAction SilentlyContinue | Select-Object -First 1; if (-not `$py) { Write-Error 'Python introuvable dans le PATH.' } else { `$env:PYTHONIOENCODING='utf-8'; & `$py.Source -u '$esc' }"
+                    $pyCmd = "`$py = Get-Command python, py -ErrorAction SilentlyContinue | Select-Object -First 1; if (-not `$py) { Write-Error 'Python introuvable dans le PATH.' } else { `$env:PYTHONIOENCODING='utf-8'; `$env:PYTHONUTF8='1'; [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(`$false); & `$py.Source -u '$esc' }"
                 } else {
                     $tmpPy = Join-Path ([System.IO.Path]::GetTempPath()) ("MinISE_" + [guid]::NewGuid().ToString('N') + ".py")
                     [System.IO.File]::WriteAllText($tmpPy, $code, [System.Text.UTF8Encoding]::new($false))
                     $esc = $tmpPy.Replace("'", "''")
-                    $pyCmd = "`$py = Get-Command python, py -ErrorAction SilentlyContinue | Select-Object -First 1; try { if (-not `$py) { Write-Error 'Python introuvable dans le PATH.' } else { `$env:PYTHONIOENCODING='utf-8'; & `$py.Source -u '$esc' } } finally { Remove-Item -LiteralPath '$esc' -Force -ErrorAction SilentlyContinue }"
+                    $pyCmd = "`$py = Get-Command python, py -ErrorAction SilentlyContinue | Select-Object -First 1; try { if (-not `$py) { Write-Error 'Python introuvable dans le PATH.' } else { `$env:PYTHONIOENCODING='utf-8'; `$env:PYTHONUTF8='1'; [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(`$false); & `$py.Source -u '$esc' } } finally { Remove-Item -LiteralPath '$esc' -Force -ErrorAction SilentlyContinue }"
                 }
                 Invoke-PowerShellCommand -Code $pyCmd -StartLine 1 -SourceTab $currentTab -ScriptLabel $tabName
             } else {
