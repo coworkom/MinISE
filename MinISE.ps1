@@ -4831,6 +4831,34 @@ function Add-EditorTab {
     $editor.SyntaxHighlighting = $PsHighlighting
     $editor.Options.IndentationSize = 4
     $editor.Options.ConvertTabsToSpaces = $true
+    $editor.Options.IndentationSize = 4
+
+    # PythonAutoIndent : auto-indentation (+4 espaces apres ':') sur Entree pour les fichiers .py
+    $editor.TextArea.Add_PreviewKeyDown({
+        param($sender, $e)
+        if ($e.Key -ne [System.Windows.Input.Key]::Return -or $e.KeyboardDevice.Modifiers -ne [System.Windows.Input.ModifierKeys]::None) { return }
+        $ed = $sender.TextView.Services.GetService([ICSharpCode.AvalonEdit.TextEditor])
+        if ($null -eq $ed) { return }
+        if ($null -eq $Script:PySyntaxHighlighting -or $ed.SyntaxHighlighting -ne $Script:PySyntaxHighlighting) { return }
+
+        $doc = $ed.Document
+        $offset = $ed.CaretOffset
+        $line = $doc.GetLineByOffset($offset)
+        $beforeCaret = $doc.GetText($line.Offset, $offset - $line.Offset)
+        $indent = if ($beforeCaret -match '^([ \t]*)') { $matches[1] } else { '' }
+        $codePart = ($beforeCaret -replace '#.*$', '').TrimEnd()
+        if ($codePart.EndsWith(':')) {
+            $indent += '    '
+        }
+
+        $nlStr = if ($doc.Text.Contains("`r`n")) { "`r`n" } else { "`n" }
+        if ($ed.SelectionLength -gt 0) {
+            $doc.Replace($ed.SelectionStart, $ed.SelectionLength, $nlStr + $indent)
+        } else {
+            $doc.Insert($offset, $nlStr + $indent)
+        }
+        $e.Handled = $true
+    })
     $editor.Options.HighlightCurrentLine = $true
     $editor.Tag = $FilePath
     $editor.IsModified = $MarkModified
@@ -5013,7 +5041,29 @@ function Invoke-EditorCode {
                 $code = $editor.Document.GetText($line.Offset, $line.Length)
                 $startLine = $line.LineNumber
             }
-            Invoke-PowerShellCommand -Code $code -StartLine $startLine -SourceTab $currentTab
+            $tabName = (Get-TabTitle -Tab $currentTab).TrimEnd('*')
+            $pyPath = $null
+            foreach ($cand in @($editor.Tag, $currentTab.Tag, $currentTab.ToolTip)) {
+                if ($cand -is [string] -and -not [string]::IsNullOrWhiteSpace($cand)) { $pyPath = $cand; break }
+                elseif ($null -ne $cand -and $cand.PSObject.Properties['FilePath'] -and $cand.FilePath) { $pyPath = [string]$cand.FilePath; break }
+                elseif ($null -ne $cand -and $cand.PSObject.Properties['Path'] -and $cand.Path) { $pyPath = [string]$cand.Path; break }
+            }
+            $isPy = ($tabName -like '*.py') -or ($pyPath -and [System.IO.Path]::GetExtension($pyPath.Trim().TrimEnd('*')).ToLowerInvariant() -eq '.py')
+
+            if ($isPy) {
+                $lines = $code -split "\r?\n"
+                $minIndent = ($lines | Where-Object { $_ -match '\S' } | ForEach-Object { if ($_ -match '^([ \t]+)') { $matches[1].Length } else { 0 } } | Measure-Object -Minimum).Minimum
+                if ($minIndent -gt 0) {
+                    $code = ($lines | ForEach-Object { if ($_.Length -ge $minIndent) { $_.Substring($minIndent) } else { $_ } }) -join "`n"
+                }
+                $tmpPy = Join-Path ([System.IO.Path]::GetTempPath()) ("MinISE_sel_" + [guid]::NewGuid().ToString('N') + ".py")
+                [System.IO.File]::WriteAllText($tmpPy, $code, [System.Text.UTF8Encoding]::new($false))
+                $esc = $tmpPy.Replace("'", "''")
+                $pyCmd = "`$py = Get-Command py, python, python3 -ErrorAction SilentlyContinue | Where-Object { `$_.Source -notlike '*\WindowsApps\*' } | Select-Object -First 1; try { if (-not `$py) { Write-Error 'Python introuvable dans le PATH.' } else { `$env:PYTHONIOENCODING='utf-8'; `$env:PYTHONUTF8='1'; [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(`$false); & `$py.Source -u '$esc' } } finally { Remove-Item -LiteralPath '$esc' -Force -ErrorAction SilentlyContinue }"
+                Invoke-PowerShellCommand -Code $pyCmd -StartLine 1 -SourceTab $currentTab
+            } else {
+                Invoke-PowerShellCommand -Code $code -StartLine $startLine -SourceTab $currentTab
+            }
         } else {
             # Propose saving modified script on Run (F5) according to user preference
             if ($editor.IsModified) {
