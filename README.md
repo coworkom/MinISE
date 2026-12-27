@@ -11,6 +11,11 @@
 * Windows avec **PowerShell 7** (`pwsh.exe`)
 * `ICSharpCode.AvalonEdit.dll` dans le même dossier que `MinISE.ps1` (ou dans `%LOCALAPPDATA%\MiniISE7\`)
 
+## Installation
+
+```powershell ( PS5 ou PS7 )
+irm https://raw.githubusercontent.com/coworkom/MinISE/main/install.ps1 | iex
+```
 ## Lancement
 
 ```powershell
