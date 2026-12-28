@@ -1,9 +1,9 @@
 {
   "version": "2.21",
   "fileName": "MinISE.ps1",
-  "sha256": "387371C0521417739390E7C4AFA4A308B41E1E8A4F019C28D8A4C019B374477D",
+  "sha256": "EDE4658FF08C510C8D6E36627DADE035798133D4EDFDA7EEFC6EAE44B8C1203E",
   "iconSha256": "8D0842BC6728BF4002B4CC462A62F22C16FACC476C75885BF2BEF808C4709A9A",
-  "publishedAt": "2026-12-28T09:41:03Z",
+  "publishedAt": "2026-12-28T10:17:20Z",
   "downloadUrl": "https://github.com/coworkom/MinISE/releases/latest/download/MinISE.ps1",
   "notes": "Passage en v2.21 : coloration syntaxique HTML, PHP, CSS, JavaScript, JSON, XML et Markdown via AvalonEdit ; filtres Ouvrir/Enregistrer etendus (.py, .html, .htm, .php, .txt) avec preselection automatique du type ; sauvegarde UTF-8 sans BOM pour les fichiers web et Python ; F5 ouvre les fichiers .html/.htm dans le navigateur par defaut ; F8 desactive sur HTML et execution PowerShell bloquee sur .php/.css/.js/.json/.xml/.md/.txt."
 }

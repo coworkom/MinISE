@@ -1443,8 +1443,8 @@ $AdminTitleTag = if ($Script:IsAdmin) { " [ADMIN]" } else { "" }
                         <TextBox Name="TxtCmdFilter" Padding="4,2" Margin="0,0,0,6"/>
                         <TextBlock Text="Module:" FontSize="11" Foreground="#333333" Margin="0,0,0,2"/>
                         <ComboBox Name="CmbCmdModule" Padding="4,2" Margin="0,0,0,6"/>
-                        <CheckBox Name="ChkAllModules" Content="Include AD, M365, Azure modules" FontSize="11" Foreground="#1E293B"
-                                  ToolTip="Scan installed modules on disk (ActiveDirectory, Microsoft.Graph, Az, Exchange...)"/>
+                        <CheckBox Name="ChkAllModules" Content="Include all installed modules" FontSize="11" Foreground="#1E293B"
+                                  ToolTip="Scans all modules installed in PSModulePath (e.g., ActiveDirectory, Microsoft.Graph, Az, Exchange, if installed on this machine). First scan may take a few seconds. Ctrl+Click to rescan."/>
                     </StackPanel>
 
                     <ListBox Name="LstCommands" Grid.Row="2" Margin="6,2,6,2" FontFamily="Consolas" FontSize="12"
@@ -2400,23 +2400,30 @@ $BtnCloseCmdPane.Add_Click({ Set-CommandPaneVisibility -Visible $false })
 
 $Script:ImportedCommands = @()
 $Script:AllDiskCommands  = @()
-$Script:HelpCache        = @{}
+$Script:HelpCache          = @{}
+$Script:SuppressCmdRefresh = $false
 
 function Refresh-ModuleComboBox {
     param([array]$CommandSource)
-    $prevSelection = if ($CmbCmdModule.SelectedIndex -gt 0) { $CmbCmdModule.SelectedItem.ToString() } else { "" }
-    $modules = $CommandSource | Select-Object -ExpandProperty ModuleName -Unique | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Sort-Object
+    $prevSuppress = $Script:SuppressCmdRefresh
+    $Script:SuppressCmdRefresh = $true
+    try {
+        $prevSelection = if ($CmbCmdModule.SelectedIndex -gt 0 -and $null -ne $CmbCmdModule.SelectedItem) { $CmbCmdModule.SelectedItem.ToString() } else { "" }
+        $modules = $CommandSource | Select-Object -ExpandProperty ModuleName -Unique | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Sort-Object
 
-    [void]$CmbCmdModule.Items.Clear()
-    [void]$CmbCmdModule.Items.Add("(All modules)")
-    foreach ($m in $modules) {
-        [void]$CmbCmdModule.Items.Add($m)
-    }
+        [void]$CmbCmdModule.Items.Clear()
+        [void]$CmbCmdModule.Items.Add("(All modules)")
+        foreach ($m in $modules) {
+            [void]$CmbCmdModule.Items.Add($m)
+        }
 
-    if (-not [string]::IsNullOrEmpty($prevSelection) -and $CmbCmdModule.Items.Contains($prevSelection)) {
-        $CmbCmdModule.SelectedItem = $prevSelection
-    } else {
-        $CmbCmdModule.SelectedIndex = 0
+        if (-not [string]::IsNullOrEmpty($prevSelection) -and $CmbCmdModule.Items.Contains($prevSelection)) {
+            $CmbCmdModule.SelectedItem = $prevSelection
+        } else {
+            $CmbCmdModule.SelectedIndex = 0
+        }
+    } finally {
+        $Script:SuppressCmdRefresh = $prevSuppress
     }
 }
 
@@ -2426,26 +2433,32 @@ function Initialize-CommandBrowser {
     Update-CommandList
 }
 
+function Ensure-AllDiskCommands {
+    if ($Script:AllDiskCommands.Count -eq 0) {
+        $Window.Cursor = [System.Windows.Input.Cursors]::Wait
+        $StatusText.Text = "Indexing installed modules..."
+        $Window.Dispatcher.Invoke([Action]{}, [System.Windows.Threading.DispatcherPriority]::Render)
+        try {
+            $Script:AllDiskCommands = @(Get-Command -CommandType Cmdlet, Function -ErrorAction SilentlyContinue | Select-Object Name, ModuleName | Sort-Object Name)
+        } finally {
+            $Window.Cursor = $null
+            $StatusText.Text = "Ready | PS $($PSVersionTable.PSVersion)"
+        }
+    }
+}
+
 function Update-CommandList {
+    if ($Script:SuppressCmdRefresh) { return }
     $useAll = [bool]$ChkAllModules.IsChecked
     if ($useAll) {
-        if ($Script:AllDiskCommands.Count -eq 0) {
-            $Window.Cursor = [System.Windows.Input.Cursors]::Wait
-            $StatusText.Text = "Indexing installed modules..."
-            try {
-                $Script:AllDiskCommands = @(Get-Command -CommandType Cmdlet, Function | Select-Object Name, ModuleName | Sort-Object Name)
-            } finally {
-                $Window.Cursor = $null
-                $StatusText.Text = "Ready | PS $($PSVersionTable.PSVersion)"
-            }
-        }
+        Ensure-AllDiskCommands
         $source = $Script:AllDiskCommands
     } else {
         $source = $Script:ImportedCommands
     }
 
     $filter = $TxtCmdFilter.Text.Trim()
-    $selMod = if ($CmbCmdModule.SelectedIndex -gt 0) { $CmbCmdModule.SelectedItem.ToString() } else { "" }
+    $selMod = if ($CmbCmdModule.SelectedIndex -gt 0 -and $null -ne $CmbCmdModule.SelectedItem) { $CmbCmdModule.SelectedItem.ToString() } else { "" }
 
     $filtered = $source
     if (-not [string]::IsNullOrEmpty($selMod)) {
@@ -2459,8 +2472,15 @@ function Update-CommandList {
 }
 
 $ChkAllModules.Add_Click({
+    $ctrlDown = [System.Windows.Input.Keyboard]::IsKeyDown([System.Windows.Input.Key]::LeftCtrl) -or
+                [System.Windows.Input.Keyboard]::IsKeyDown([System.Windows.Input.Key]::RightCtrl)
+    if ($ctrlDown) {
+        $Script:AllDiskCommands = @()
+        $Script:HelpCache.Clear()
+        $ChkAllModules.IsChecked = $true
+    }
     if ($ChkAllModules.IsChecked) {
-        Update-CommandList
+        Ensure-AllDiskCommands
         Refresh-ModuleComboBox -CommandSource $Script:AllDiskCommands
     } else {
         Refresh-ModuleComboBox -CommandSource $Script:ImportedCommands
@@ -2477,20 +2497,34 @@ $LstCommands.Add_SelectionChanged({
         $TxtCmdHelp.Text = "Select a command to view its syntax."
         return
     }
-    if ($Script:HelpCache.ContainsKey($cmdName)) {
-        $TxtCmdHelp.Text = $Script:HelpCache[$cmdName]
+    $selMod = if ($CmbCmdModule.SelectedIndex -gt 0 -and $null -ne $CmbCmdModule.SelectedItem) { $CmbCmdModule.SelectedItem.ToString() } else { "" }
+    $cacheKey = "$selMod|$cmdName"
+    if ($Script:HelpCache.ContainsKey($cacheKey)) {
+        $TxtCmdHelp.Text = $Script:HelpCache[$cacheKey]
         return
     }
     try {
-        $cmdInfo = Get-Command -Name $cmdName -ErrorAction SilentlyContinue | Select-Object -First 1
+        $cmdParams = @{ Name = $cmdName; ErrorAction = 'SilentlyContinue' }
+        if (-not [string]::IsNullOrEmpty($selMod)) { $cmdParams['Module'] = $selMod }
+        $cmdInfo = Get-Command @cmdParams | Select-Object -First 1
+        if (-not $cmdInfo) {
+            $TxtCmdHelp.Text = "$cmdName`r`n`r`nCommand metadata unavailable in this PowerShell session."
+            return
+        }
         $modName = if ($cmdInfo.ModuleName) { "Module: $($cmdInfo.ModuleName)" } else { "" }
-        $syntax  = ($cmdInfo | Get-Command -Syntax -ErrorAction SilentlyContinue | Out-String).Trim()
-        $text    = "$cmdName`r`n$modName`r`n`r`nSYNTAX:`r`n$syntax"
+        $synParams = @{ Name = $cmdInfo.Name; Syntax = $true; ErrorAction = 'SilentlyContinue' }
+        if (-not [string]::IsNullOrEmpty($cmdInfo.ModuleName)) { $synParams['Module'] = $cmdInfo.ModuleName }
+        $syntax  = (Get-Command @synParams | Out-String).Trim()
+        if ([string]::IsNullOrWhiteSpace($syntax)) {
+            $TxtCmdHelp.Text = "$cmdName`r`n$modName`r`n`r`nSYNTAX:`r`n(Unavailable - module may have failed to load or require RSAT / Windows PowerShell compatibility.)"
+            return
+        }
+        $text = "$cmdName`r`n$modName`r`n`r`nSYNTAX:`r`n$syntax"
         if ($Script:HelpCache.Count -gt 200) { $Script:HelpCache.Clear() }
-        $Script:HelpCache[$cmdName] = $text
+        $Script:HelpCache[$cacheKey] = $text
         $TxtCmdHelp.Text = $text
     } catch {
-        $TxtCmdHelp.Text = $cmdName
+        $TxtCmdHelp.Text = "$cmdName`r`n`r`nError loading syntax: $($_.Exception.Message)"
     }
 })
 
