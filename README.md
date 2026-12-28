@@ -56,15 +56,26 @@ irm https://raw.githubusercontent.com/coworkom/MinISE/main/install.ps1 | iex
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="screenshots/minise-analysis-commands.png" alt="Script analysis - commands" width="420" /><br />
-      <sub>Script analysis: commands</sub>
-    </td>
-    <td align="center" width="50%">
       <img src="screenshots/minise-analysis-modules.png" alt="Script analysis - modules" width="420" /><br />
       <sub>Script analysis: modules</sub>
     </td>
+    <td align="center" width="50%">
+      <img src="screenshots/minise-analysis-commands.png" alt="Script analysis - commands" width="420" /><br />
+      <sub>Script analysis: commands</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="screenshots/minise-analysis-errors.png" alt="Script analysis - errors" width="420" /><br />
+      <sub>Script analysis: errors</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="screenshots/minise-analysis-text-report.png" alt="Script analysis - text report" width="420" /><br />
+      <sub>Script analysis: text report</sub>
+    </td>
   </tr>
 </table>
+
 
 ### User / Admin Mode & About
 <table>
@@ -79,4 +90,5 @@ irm https://raw.githubusercontent.com/coworkom/MinISE/main/install.ps1 | iex
     </td>
   </tr>
 </table>
+
 
