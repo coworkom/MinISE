@@ -5,21 +5,25 @@ Lightweight, portable PowerShell 7 ISE replacement built with WPF and AvalonEdit
 ## Install
 
 ```powershell
-irm https://raw.githubusercontent.com/coworkom/MinISE/main/install.ps1 | iex
+irm [https://raw.githubusercontent.com/coworkom/MinISE/main/install.ps1](https://raw.githubusercontent.com/coworkom/MinISE/main/install.ps1) | iex
 ```
 
 ## Features
 
-- Native PowerShell 7 console with **F5** (run script) and **F8** (selection / current line)
-- One-click **User / Admin** mode toggle
-- Basic **Python (`.py`)** support: AvalonEdit highlighting, **F5 / F8** execution, auto-indent, visible whitespace, and 4-space indent guides
-- **Plain text** mode for non-PowerShell files
+- **Native PowerShell 7 console** with **F5** (run script) and **F8** (run selection or current line)
+- **Live syntax checking** with inline error underlines in the editor
+- **Script analysis panel**: inspect modules, commands, syntax errors, and generate a text report
+- **Commands bank & history**: browse command help, insert commands directly, and recall previous executions
+- **Multi-tab editor**: recent files, configurable save-before-run prompt, extended Open / Save As filters, and automatic UTF-8 encoding (with BOM for PowerShell, without BOM for web/Python files)
+- **One-click User / Admin toggle** to switch elevation mode
+- **Portable & verifiable**: self-contained script with built-in SHA-256 integrity check and update manifest (`MinISE-latest.json`)
+- **Handy quick-edit extras** *(not meant to replace dedicated editors like Notepad++)*: plain-text mode plus basic AvalonEdit highlighting for common formats (`.py`, `.html`/`.htm`, `.php`, `.css`, `.js`, `.json`, `.xml`, `.md`). `.html`/`.htm` opens in the default browser on **F5**, basic `.py` scripts run via **F5 / F8** (with auto-indent and guides), and `.php`/web/text files are safely blocked from PowerShell execution.
 
 ## Quick Start
 
-- Requirements: Windows 10/11 or Server, PowerShell 7 (`pwsh`). Optional: Python 3 in `PATH`.
-- Download `MinISE.ps1`, `ICSharpCode.AvalonEdit.dll`, and `MinISE.ico` from [Releases](https://github.com/coworkom/MinISE/releases/latest), or run `install.ps1`.
-- Launch with `pwsh -File .\MinISE.ps1`.
+- **Requirements**: Windows 10/11 or Windows Server, PowerShell 7 (`pwsh`). *Optional: Python 3 in `PATH`.*
+- **Download**: grab `MinISE.ps1`, `ICSharpCode.AvalonEdit.dll`, and `MinISE.ico` from [Releases](https://github.com/coworkom/MinISE/releases/latest), or run `install.ps1`.
+- **Launch**: `pwsh -File .\MinISE.ps1` *(requires PowerShell 7, not Windows PowerShell 5.1)*.
 
 ## Screenshots
 
@@ -76,6 +80,11 @@ irm https://raw.githubusercontent.com/coworkom/MinISE/main/install.ps1 | iex
   </tr>
 </table>
 
+### Save As & File Filters
+<p align="center">
+  <img src="screenshots/minise-main-saveas.png" alt="Save As dialog with file type filters" width="650" /><br />
+  <sub>Save As dialog: PowerShell, Python, HTML, PHP and Text filters</sub>
+</p>
 
 ### User / Admin Mode & About
 <table>
@@ -90,5 +99,4 @@ irm https://raw.githubusercontent.com/coworkom/MinISE/main/install.ps1 | iex
     </td>
   </tr>
 </table>
-
 
