@@ -1,4 +1,4 @@
-﻿# Installation automatique de PowerShell 7 MinISE
+# Installation automatique de PowerShell 7 MinISE
 $miRepo  = "coworkom/MinISE"
 $miBranch  = "main"
 $miRegPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MinISE"
