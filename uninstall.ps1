@@ -1,4 +1,4 @@
-﻿# Desinstallation de PowerShell 7 MinISE (par utilisateur + detection heritage Program Files)
+# Desinstallation de PowerShell 7 MinISE (par utilisateur + detection heritage Program Files)
 param(
     [switch]$KeepData,
     [switch]$Force,
