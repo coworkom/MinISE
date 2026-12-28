@@ -154,7 +154,7 @@ foreach ($miLnkPath in $miLnkList) {
     $miLnk.Arguments        = $miArgs
     $miLnk.WorkingDirectory = $miDir
     $miLnk.IconLocation     = "$miIcoPath,0"
-    $miLnk.Description      = "PowerShell 7 MinISE v$($miMan.version)"
+    $miLnk.Description      = "PowerShell 7 MinISE"
     $miLnk.Save()
 
     $miHr    = [MinIseLnk]::StampShortcut($miLnkPath, $miAppId)
