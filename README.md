@@ -21,3 +21,62 @@ irm https://raw.githubusercontent.com/coworkom/MinISE/main/install.ps1 | iex
 - Download `MinISE.ps1`, `ICSharpCode.AvalonEdit.dll`, and `MinISE.ico` from [Releases](https://github.com/coworkom/MinISE/releases/latest), or run `install.ps1`.
 - Launch with `pwsh -File .\MinISE.ps1`.
 
+## Screenshots
+
+### Main Interface
+<p align="center">
+  <img src="screenshots/minise-main.png" alt="MinISE main interface" width="850" />
+</p>
+
+### Execution & Commands Bank
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="screenshots/minise-main-run-selection.png" alt="Run selection with F8" width="420" /><br />
+      <sub>Run selection (F8)</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="screenshots/minise-main-history.png" alt="Command history" width="420" /><br />
+      <sub>Command history</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="screenshots/minise-main-commands-insert.png" alt="Insert command from bank" width="420" /><br />
+      <sub>Commands bank: insert</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="screenshots/minise-main-commands-help.png" alt="Command help from bank" width="420" /><br />
+      <sub>Commands bank: help</sub>
+    </td>
+  </tr>
+</table>
+
+### Script Analysis
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="screenshots/minise-analysis-commands.png" alt="Script analysis - commands" width="420" /><br />
+      <sub>Script analysis: commands</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="screenshots/minise-analysis-modules.png" alt="Script analysis - modules" width="420" /><br />
+      <sub>Script analysis: modules</sub>
+    </td>
+  </tr>
+</table>
+
+### User / Admin Mode & About
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="screenshots/minise-switch.png" alt="Switch between User and Admin mode" /><br />
+      <sub>User / Admin mode switch</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="screenshots/minise-about.png" alt="About window and integrity check" width="420" /><br />
+      <sub>About &amp; integrity check</sub>
+    </td>
+  </tr>
+</table>
+
