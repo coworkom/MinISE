@@ -1,11 +1,11 @@
-﻿# MinISE
+# MinISE
 
 Lightweight, portable PowerShell 7 ISE replacement built with WPF and AvalonEdit. No Electron, no heavy installer.
 
 ## Install
 
 ```powershell
-irm [https://raw.githubusercontent.com/coworkom/MinISE/main/install.ps1](https://raw.githubusercontent.com/coworkom/MinISE/main/install.ps1) | iex
+irm https://raw.githubusercontent.com/coworkom/MinISE/main/install.ps1 | iex
 ```
 
 ## Features
@@ -99,4 +99,5 @@ irm [https://raw.githubusercontent.com/coworkom/MinISE/main/install.ps1](https:/
     </td>
   </tr>
 </table>
+
 
