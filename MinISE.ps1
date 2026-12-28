@@ -2598,6 +2598,58 @@ $ConsoleBox.ContextMenu = $ConsoleMenu
 
 $Script:UpdateBaseUrl = $Script:GitHubReleaseBaseUrl
 
+function Sync-MinIseUninstallRegistry {
+    param(
+        [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'MiniISE7'),
+        [string]$Version    = $Script:AppVersion,
+        [switch]$Force
+    )
+
+    try {
+        $regPath = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MinISE'
+        # Respecter le mode portable : ne rien creer si install.ps1 n'a pas enregistre MinISE
+        if (-not (Test-Path -Path $regPath)) { return }
+        if ([string]::IsNullOrWhiteSpace($Version)) { return }
+
+        # Hors appel explicite (-Force), ignorer une copie dev (ex: C:\DEV\MinISE-GitHub)
+        if (-not $Force) {
+            $runningPath = if ($PSCommandPath) { $PSCommandPath } else { $MyInvocation.MyCommand.ScriptBlock.File }
+            if ([string]::IsNullOrWhiteSpace($runningPath)) { return }
+            $runningDir = (Split-Path -Parent $runningPath).TrimEnd('\')
+            $targetDir  = $InstallDir.TrimEnd('\')
+            if (-not $runningDir.Equals($targetDir, [System.StringComparison]::OrdinalIgnoreCase)) { return }
+        }
+
+        if (-not (Test-Path -LiteralPath $InstallDir -PathType Container)) { return }
+
+        $current = Get-ItemProperty -Path $regPath -ErrorAction SilentlyContinue
+        $curVer  = if ($current -and $current.PSObject.Properties['DisplayVersion']) { [string]$current.DisplayVersion } else { '' }
+        $curSize = if ($current -and $current.PSObject.Properties['EstimatedSize'])  { [int]$current.EstimatedSize }     else { -1 }
+
+        # Eviter de reparcourir le disque a chaque lancement si deja aligne
+        if (-not $Force -and $curVer -eq $Version -and $curSize -gt 0) { return }
+
+        $sumObj = Get-ChildItem -LiteralPath $InstallDir -Recurse -File -ErrorAction SilentlyContinue |
+            Where-Object {
+                $_.Extension -ne '.tmp' -and
+                $_.DirectoryName -notmatch '[\\/]Updates([\\/]|$)'
+            } |
+            Measure-Object -Property Length -Sum
+        $bytes  = if ($sumObj -and $null -ne $sumObj.Sum) { [double]$sumObj.Sum } else { 0 }
+        $sizeKB = [int][math]::Max(1, [math]::Round($bytes / 1KB))
+
+        if ($Force -or $curVer -ne $Version) {
+            New-ItemProperty -Path $regPath -Name 'DisplayVersion' -Value $Version -PropertyType String -Force | Out-Null
+            New-ItemProperty -Path $regPath -Name 'InstallDate'    -Value (Get-Date -Format 'yyyyMMdd') -PropertyType String -Force | Out-Null
+        }
+        if ($Force -or $curSize -ne $sizeKB) {
+            New-ItemProperty -Path $regPath -Name 'EstimatedSize' -Value $sizeKB -PropertyType DWord -Force | Out-Null
+        }
+    } catch {
+        # Ne jamais bloquer le demarrage ou l'auto-update pour une ecriture registre
+    }
+}
+
 function Invoke-MinIseUpdateCheck {
     param(
         [Alias("ShareRoot")][string]$BaseUrl = $Script:GitHubReleaseBaseUrl,
@@ -2790,6 +2842,7 @@ function Invoke-MinIseUpdateCheck {
                         $sc.Arguments        = '--headless "{0}" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{1}" -HideConsole' -f $scPwsh, $fixedFile
                         $sc.WorkingDirectory = $AppDir
                         $sc.IconLocation     = "$scIco,0"
+                        $sc.Description      = "PowerShell 7 MinISE"
                         $sc.Save()
                         if ('MinIseTaskbar' -as [type]) {
                             [void][MinIseTaskbar]::StampShortcut($lnk.FullName, "Coworkom.MinISE")
@@ -2798,6 +2851,9 @@ function Invoke-MinIseUpdateCheck {
                 }
             }
         } catch {}
+
+        $cleanRemoteVer = ([string]$remote.version).Trim().TrimStart('v', 'V')
+        Sync-MinIseUninstallRegistry -InstallDir $AppDir -Version $cleanRemoteVer -Force
 
         $restartNow = [System.Windows.MessageBox]::Show(
             "MinISE v$($remote.version) has been downloaded and verified.`n`nRestart MinISE now to apply the update?",
@@ -6482,6 +6538,7 @@ $Window.Add_Loaded({
         $miSender.Title = $miTitleRefresh
     }
 })
+Sync-MinIseUninstallRegistry
 [void]$Window.ShowDialog()
 
 } finally {
