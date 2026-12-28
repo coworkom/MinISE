@@ -6,7 +6,7 @@ param(
     [string[]]$FilePath
 )
 
-$Script:AppVersion = "2.20"
+$Script:AppVersion = "2.21"
 # Relais automatique vers la mise à jour utilisateur (%LocalAppData%) si plus récente que Program Files
 $userMinIse = Join-Path -Path $env:LOCALAPPDATA -ChildPath "MiniISE7\MinISE.ps1"
 if (-not [string]::IsNullOrWhiteSpace($PSCommandPath) -and
@@ -4632,7 +4632,17 @@ function Save-Tab {
 
     if ($SaveAs -or [string]::IsNullOrEmpty($path)) {
         $dlg = New-Object System.Windows.Forms.SaveFileDialog
-        $dlg.Filter = "PowerShell Scripts (*.ps1)|*.ps1|PowerShell Modules (*.psm1;*.psd1)|*.psm1;*.psd1|All files (*.*)|*.*"
+        $dlg.Filter = "PowerShell Scripts (*.ps1)|*.ps1|PowerShell Modules (*.psm1;*.psd1)|*.psm1;*.psd1|Python Scripts (*.py)|*.py|HTML Files (*.html;*.htm)|*.html;*.htm|PHP Files (*.php)|*.php|Text Files (*.txt)|*.txt|All files (*.*)|*.*"
+        $curExt = if (-not [string]::IsNullOrEmpty($path)) { [System.IO.Path]::GetExtension($path).ToLowerInvariant() } else { ".ps1" }
+        $dlg.FilterIndex = switch ($curExt) {
+            ".ps1"                      { 1 }
+            { $_ -in ".psm1", ".psd1" } { 2 }
+            ".py"                       { 3 }
+            { $_ -in ".html", ".htm" }  { 4 }
+            ".php"                      { 5 }
+            ".txt"                      { 6 }
+            default                     { 7 }
+        }
         if (-not [string]::IsNullOrEmpty($path)) {
             $dlg.InitialDirectory = Split-Path $path -Parent
             $dlg.FileName = Split-Path $path -Leaf
@@ -4644,7 +4654,9 @@ function Save-Tab {
     }
 
     try {
-        Set-Content -LiteralPath $path -Value $editor.Text -Encoding UTF8BOM -ErrorAction Stop
+        $saveExt = [System.IO.Path]::GetExtension($path).ToLowerInvariant()
+        $saveEnc = if ($saveExt -in @(".php", ".py", ".html", ".htm", ".css", ".js", ".json", ".xml", ".md")) { "utf8NoBOM" } else { "UTF8BOM" }
+        Set-Content -LiteralPath $path -Value $editor.Text -Encoding $saveEnc -ErrorAction Stop
     }
     catch {
         Update-TabProtectionState -Tab $Tab -ForceRefresh
@@ -4758,6 +4770,11 @@ function Update-EditorSyntaxErrors {
             foreach ($br in $Editor.TextArea.TextView.BackgroundRenderers) { if ($br.GetType().Name -eq "MinIsePyIndentGuideRenderer") { $br.Enabled = $true } }; $Editor.TextArea.TextView.InvalidateLayer([ICSharpCode.AvalonEdit.Rendering.KnownLayer]::Background)
             $Editor.Options.ShowSpaces = $true
             $Editor.Options.ShowTabs = $true
+        } elseif ($ext -in @(".html", ".htm", ".php", ".css", ".js", ".json", ".xml", ".md")) {
+            $Editor.SyntaxHighlighting = [ICSharpCode.AvalonEdit.Highlighting.HighlightingManager]::Instance.GetDefinitionByExtension($ext)
+            foreach ($br in $Editor.TextArea.TextView.BackgroundRenderers) { if ($br.GetType().Name -eq "MinIsePyIndentGuideRenderer") { $br.Enabled = $false } }; $Editor.TextArea.TextView.InvalidateLayer([ICSharpCode.AvalonEdit.Rendering.KnownLayer]::Background)
+            $Editor.Options.ShowSpaces = $false
+            $Editor.Options.ShowTabs = $false
         } else {
             $Editor.SyntaxHighlighting = $null
             foreach ($br in $Editor.TextArea.TextView.BackgroundRenderers) { if ($br.GetType().Name -eq "MinIsePyIndentGuideRenderer") { $br.Enabled = $false } }; $Editor.TextArea.TextView.InvalidateLayer([ICSharpCode.AvalonEdit.Rendering.KnownLayer]::Background)
@@ -5121,8 +5138,23 @@ function Invoke-EditorCode {
                 elseif ($null -ne $cand -and $cand.PSObject.Properties['Path'] -and $cand.Path) { $pyPath = [string]$cand.Path; break }
             }
             $isPy = ($tabName -like '*.py') -or ($pyPath -and [System.IO.Path]::GetExtension($pyPath.Trim().TrimEnd('*')).ToLowerInvariant() -eq '.py')
+            $f8Ext = ''
+            if ($pyPath) {
+                $f8CleanPath = $pyPath.Trim().TrimEnd('*').Trim()
+                if ($f8CleanPath -match '^[A-Za-z]:\\|^\\\\') {
+                    $f8Ext = [System.IO.Path]::GetExtension($f8CleanPath).ToLowerInvariant()
+                }
+            }
+            if (-not $f8Ext -and $tabName) {
+                $f8Ext = [System.IO.Path]::GetExtension($tabName).ToLowerInvariant()
+            }
+            $nonPsRunExts = @('.php', '.css', '.js', '.json', '.xml', '.md', '.txt')
 
-            if ($isPy) {
+            if ($f8Ext -in @('.html', '.htm')) {
+                Write-Console "[HTML] F8 is disabled for HTML files ($tabName). Press F5 to open in the default browser." "#FFD166"
+            } elseif ($f8Ext -in $nonPsRunExts) {
+                Write-Console "[Run] Execution blocked: '$tabName' ($f8Ext) is not a PowerShell script." "#FFD166"
+            } elseif ($isPy) {
                 $lines = $code -split "\r?\n"
                 $minIndent = ($lines | Where-Object { $_ -match '\S' } | ForEach-Object { if ($_ -match '^([ \t]+)') { $matches[1].Length } else { 0 } } | Measure-Object -Minimum).Minimum
                 if ($minIndent -gt 0) {
@@ -5137,6 +5169,21 @@ function Invoke-EditorCode {
                 Invoke-PowerShellCommand -Code $code -StartLine $startLine -SourceTab $currentTab
             }
         } else {
+            # Block PowerShell execution for non-runnable files (PHP, web assets, docs, text)
+            $preTabName = (Get-TabTitle -Tab $currentTab).TrimEnd('*')
+            $prePath = $null
+            foreach ($cand in @($editor.Tag, $currentTab.Tag, $currentTab.ToolTip)) {
+                if ($cand -is [string] -and -not [string]::IsNullOrWhiteSpace($cand)) { $prePath = $cand.Trim().TrimEnd('*').Trim(); break }
+                elseif ($null -ne $cand -and $cand.PSObject.Properties['FilePath'] -and $cand.FilePath) { $prePath = ([string]$cand.FilePath).Trim().TrimEnd('*').Trim(); break }
+                elseif ($null -ne $cand -and $cand.PSObject.Properties['Path'] -and $cand.Path) { $prePath = ([string]$cand.Path).Trim().TrimEnd('*').Trim(); break }
+            }
+            $preExt = if ($prePath -and ($prePath -match '^[A-Za-z]:\\|^\\\\')) { [System.IO.Path]::GetExtension($prePath).ToLowerInvariant() } else { '' }
+            if (-not $preExt -and $preTabName) { $preExt = [System.IO.Path]::GetExtension($preTabName).ToLowerInvariant() }
+            if ($preExt -in @('.php', '.css', '.js', '.json', '.xml', '.md', '.txt')) {
+                Write-Console "[Run] Execution blocked: '$preTabName' ($preExt) is not a PowerShell script." "#FFD166"
+                return
+            }
+
             # Propose saving modified script on Run (F5) according to user preference
             if ($editor.IsModified) {
                 $cleanName = (Get-TabTitle -Tab $currentTab).TrimEnd('*')
@@ -5163,8 +5210,34 @@ function Invoke-EditorCode {
                 elseif ($null -ne $cand -and $cand.PSObject.Properties['Path'] -and $cand.Path) { $pyPath = [string]$cand.Path; break }
             }
             $isPy = ($tabName -like '*.py') -or ($pyPath -and [System.IO.Path]::GetExtension($pyPath.Trim().TrimEnd('*')).ToLowerInvariant() -eq '.py')
+            $f5Ext = ''
+            if ($pyPath) {
+                $f5CleanPath = $pyPath.Trim().TrimEnd('*').Trim()
+                if ($f5CleanPath -match '^[A-Za-z]:\\|^\\\\') {
+                    $f5Ext = [System.IO.Path]::GetExtension($f5CleanPath).ToLowerInvariant()
+                }
+            }
+            if (-not $f5Ext -and $tabName) {
+                $f5Ext = [System.IO.Path]::GetExtension($tabName).ToLowerInvariant()
+            }
 
-            if ($isPy) {
+            if ($f5Ext -in @('.html', '.htm')) {
+                $cleanHtmlPath = if ($pyPath) { $pyPath.Trim().TrimEnd('*').Trim() } else { $null }
+                $useSavedHtml = ($cleanHtmlPath -and ($cleanHtmlPath -match '^[A-Za-z]:\\|^\\\\') -and (Test-Path -LiteralPath $cleanHtmlPath) -and -not $editor.IsModified)
+                if ($useSavedHtml) {
+                    $htmlTarget = $cleanHtmlPath
+                } else {
+                    $safeName = ($tabName -replace '[^A-Za-z0-9_.-]', '_')
+                    if (-not $safeName.ToLowerInvariant().EndsWith('.html') -and -not $safeName.ToLowerInvariant().EndsWith('.htm')) {
+                        $safeName += '.html'
+                    }
+                    $htmlTarget = Join-Path ([System.IO.Path]::GetTempPath()) ("MinISE_preview_" + $safeName)
+                    [System.IO.File]::WriteAllText($htmlTarget, $code, [System.Text.UTF8Encoding]::new($false))
+                }
+                Start-Process -FilePath $htmlTarget
+                $previewNote = if ($useSavedHtml) { $htmlTarget } else { "$htmlTarget (unsaved preview)" }
+                Write-Console "[HTML] Opened in default browser: $previewNote" "#4EC9B0"
+            } elseif ($isPy) {
                 $useSaved = ($pyPath -and (Test-Path -LiteralPath $pyPath) -and -not $editor.IsModified)
                 if ($useSaved) {
                     $esc = $pyPath.Replace("'", "''")
@@ -5401,7 +5474,7 @@ $BtnNew.Add_Click({ Add-EditorTab })
 
 $BtnOpen.Add_Click({
     $dlg = New-Object System.Windows.Forms.OpenFileDialog
-    $dlg.Filter = "PowerShell Scripts (*.ps1;*.psm1;*.psd1)|*.ps1;*.psm1;*.psd1|All files (*.*)|*.*"
+    $dlg.Filter = "PowerShell Scripts (*.ps1;*.psm1;*.psd1)|*.ps1;*.psm1;*.psd1|Python Scripts (*.py)|*.py|HTML Files (*.html;*.htm)|*.html;*.htm|PHP Files (*.php)|*.php|Text Files (*.txt)|*.txt|All files (*.*)|*.*"
     $dlg.Multiselect = $true
     if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
         foreach ($file in $dlg.FileNames) {

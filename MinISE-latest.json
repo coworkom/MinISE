@@ -1,9 +1,9 @@
 {
-  "version": "2.20",
+  "version": "2.21",
   "fileName": "MinISE.ps1",
-  "sha256": "6B54D11495E3C6A071BF0ECFE00DBC78A1AA2690EBD4869382DD978A7FF7C382",
+  "sha256": "387371C0521417739390E7C4AFA4A308B41E1E8A4F019C28D8A4C019B374477D",
   "iconSha256": "8D0842BC6728BF4002B4CC462A62F22C16FACC476C75885BF2BEF808C4709A9A",
-  "publishedAt": "2026-12-27T21:20:26Z",
+  "publishedAt": "2026-12-28T09:41:03Z",
   "downloadUrl": "https://github.com/coworkom/MinISE/releases/latest/download/MinISE.ps1",
-  "notes": "Ajout du support Python (.py) : execution complete (F5) et selection/ligne (F8 avec dedent) en UTF-8, coloration syntaxique AvalonEdit, auto-indentation (+4 espaces apres ':'), affichage discret des espaces/tabs, guides verticaux d'indentation tous les 4 espaces, filtrage du faux alias WindowsApps et filtres Ouvrir/Enregistrer (.py, .txt). Mode texte brut sans erreurs PowerShell pour les fichiers disque non-PowerShell."
+  "notes": "Passage en v2.21 : coloration syntaxique HTML, PHP, CSS, JavaScript, JSON, XML et Markdown via AvalonEdit ; filtres Ouvrir/Enregistrer etendus (.py, .html, .htm, .php, .txt) avec preselection automatique du type ; sauvegarde UTF-8 sans BOM pour les fichiers web et Python ; F5 ouvre les fichiers .html/.htm dans le navigateur par defaut ; F8 desactive sur HTML et execution PowerShell bloquee sur .php/.css/.js/.json/.xml/.md/.txt."
 }
