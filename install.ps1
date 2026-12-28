@@ -1,5 +1,7 @@
-# Installation automatique de PowerShell 7 MinISE
+﻿# Installation automatique de PowerShell 7 MinISE
 $miRepo  = "coworkom/MinISE"
+$miBranch  = "main"
+$miRegPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MinISE"
 $miBase  = "https://github.com/$miRepo/releases/latest/download"
 $miDir   = Join-Path $env:LOCALAPPDATA "MiniISE7"
 $miAppId = "Coworkom.MinISE"
@@ -65,6 +67,25 @@ try {
     Get-ChildItem -LiteralPath $miDir -Filter "*.tmp" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
     Write-Warning "Echec du telechargement : $($_.Exception.Message)"
     return
+}
+
+# 3b. Telecharger uninstall.ps1 en local (pour Windows "Applications installees")
+$miUninstPath = Join-Path $miDir "uninstall.ps1"
+$miUninstUrls = @(
+    "$miBase/uninstall.ps1",
+    "https://raw.githubusercontent.com/$miRepo/$miBranch/uninstall.ps1"
+)
+foreach ($miU in $miUninstUrls) {
+    try {
+        $miTmpU = "$miUninstPath.tmp"
+        Invoke-WebRequest -Uri $miU -OutFile $miTmpU -UseBasicParsing -TimeoutSec 20
+        Move-Item -LiteralPath $miTmpU -Destination $miUninstPath -Force
+        Unblock-File -LiteralPath $miUninstPath -ErrorAction SilentlyContinue
+        Write-Host "[OK] uninstall.ps1 recupere depuis : $miU" -ForegroundColor Green
+        break
+    } catch {
+        Remove-Item -LiteralPath "$miUninstPath.tmp" -Force -ErrorAction SilentlyContinue
+    }
 }
 
 # 4. Marqueur AppUserModelID pour regrouper l'icone dans la barre des taches
@@ -133,13 +154,41 @@ foreach ($miLnkPath in $miLnkList) {
     $miLnk.Arguments        = $miArgs
     $miLnk.WorkingDirectory = $miDir
     $miLnk.IconLocation     = "$miIcoPath,0"
-    $miLnk.Description      = "PowerShell 7 MinISE v$($miMan.version)"
+    $miLnk.Description      = "PowerShell 7 MinISE"
     $miLnk.Save()
 
     $miHr    = [MinIseLnk]::StampShortcut($miLnkPath, $miAppId)
     $miChkId = $miSh.Namespace((Split-Path -Parent $miLnkPath)).ParseName((Split-Path -Leaf $miLnkPath)).ExtendedProperty("System.AppUserModel.ID")
     Write-Host ("[OK] {0} | hr=0x{1:X8} | AppID='{2}'" -f $miLnkPath, $miHr, $miChkId) -ForegroundColor Green
 }
+
+# 6. Inscrire MinISE dans "Applications installees" (HKCU, sans droits admin)
+if (Test-Path -LiteralPath $miUninstPath -PathType Leaf) {
+    $miBytes      = (Get-ChildItem -LiteralPath $miDir -Recurse -File -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
+    $miSizeKB     = [int][math]::Max(1, [math]::Round($miBytes / 1KB))
+    $miUninstCmd  = '"{0}" -NoProfile -ExecutionPolicy Bypass -File "{1}" -PauseOnExit' -f $miPwsh, $miUninstPath
+    $miQuietCmd   = '"{0}" -NoProfile -ExecutionPolicy Bypass -File "{1}" -Force' -f $miPwsh, $miUninstPath
+
+    New-Item -Path $miRegPath -Force | Out-Null
+    New-ItemProperty -Path $miRegPath -Name "DisplayName"          -Value "MinISE"                      -PropertyType String -Force | Out-Null
+    New-ItemProperty -Path $miRegPath -Name "DisplayVersion"       -Value ([string]$miMan.version)      -PropertyType String -Force | Out-Null
+    New-ItemProperty -Path $miRegPath -Name "Publisher"            -Value "coworkom"                    -PropertyType String -Force | Out-Null
+    New-ItemProperty -Path $miRegPath -Name "DisplayIcon"          -Value "$miIcoPath,0"                -PropertyType String -Force | Out-Null
+    New-ItemProperty -Path $miRegPath -Name "InstallLocation"      -Value $miDir                        -PropertyType String -Force | Out-Null
+    New-ItemProperty -Path $miRegPath -Name "InstallDate"          -Value (Get-Date -Format "yyyyMMdd") -PropertyType String -Force | Out-Null
+    New-ItemProperty -Path $miRegPath -Name "URLInfoAbout"         -Value "https://github.com/$miRepo"  -PropertyType String -Force | Out-Null
+    New-ItemProperty -Path $miRegPath -Name "HelpLink"             -Value "https://github.com/$miRepo"  -PropertyType String -Force | Out-Null
+    New-ItemProperty -Path $miRegPath -Name "EstimatedSize"        -Value $miSizeKB                     -PropertyType DWord  -Force | Out-Null
+    New-ItemProperty -Path $miRegPath -Name "NoModify"             -Value 1                             -PropertyType DWord  -Force | Out-Null
+    New-ItemProperty -Path $miRegPath -Name "NoRepair"             -Value 1                             -PropertyType DWord  -Force | Out-Null
+    New-ItemProperty -Path $miRegPath -Name "UninstallString"      -Value $miUninstCmd                  -PropertyType String -Force | Out-Null
+    New-ItemProperty -Path $miRegPath -Name "QuietUninstallString" -Value $miQuietCmd                   -PropertyType String -Force | Out-Null
+
+    Write-Host "[OK] Enregistre dans Applications installees (HKCU) : $miRegPath" -ForegroundColor Green
+} else {
+    Write-Warning "uninstall.ps1 absent : entree Windows 'Applications installees' non creee."
+}
+
 
 Write-Host ""
 Write-Host "[OK] MinISE v$($miMan.version) installe dans : $miDir" -ForegroundColor Green

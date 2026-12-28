@@ -1,9 +1,9 @@
 {
-  "version": "2.21",
+  "version": "2.22",
   "fileName": "MinISE.ps1",
-  "sha256": "EDE4658FF08C510C8D6E36627DADE035798133D4EDFDA7EEFC6EAE44B8C1203E",
+  "sha256": "1E78B29EC99516B357F63874430726BFED8AA7E203E334DB2EB9BC4E48918905",
   "iconSha256": "8D0842BC6728BF4002B4CC462A62F22C16FACC476C75885BF2BEF808C4709A9A",
-  "publishedAt": "2026-12-28T10:17:20Z",
+  "publishedAt": "2026-12-28T12:14:51Z",
   "downloadUrl": "https://github.com/coworkom/MinISE/releases/latest/download/MinISE.ps1",
-  "notes": "Passage en v2.21 : coloration syntaxique HTML, PHP, CSS, JavaScript, JSON, XML et Markdown via AvalonEdit ; filtres Ouvrir/Enregistrer etendus (.py, .html, .htm, .php, .txt) avec preselection automatique du type ; sauvegarde UTF-8 sans BOM pour les fichiers web et Python ; F5 ouvre les fichiers .html/.htm dans le navigateur par defaut ; F8 desactive sur HTML et execution PowerShell bloquee sur .php/.css/.js/.json/.xml/.md/.txt."
+  "notes": "Passage en v2.22 : enregistrement de MinISE dans Applications installees Windows (HKCU, sans droits administrateur) ; script uninstall.ps1 finalise et telecharge localement (suppression cle HKCU, options -KeepData/-Force/-PauseOnExit, detection et nettoyage optionnel de l'ancien dossier Program Files\\PowerShell\\7\\Modules\\MinISE) ; synchronisation automatique de DisplayVersion, EstimatedSize et InstallDate au demarrage et lors de l'auto-update ; retrait du numero de version dans la description des raccourcis (install.ps1 et auto-updater)."
 }
