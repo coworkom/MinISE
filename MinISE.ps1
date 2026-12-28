@@ -6,7 +6,7 @@ param(
     [string[]]$FilePath
 )
 
-$Script:AppVersion = "2.21"
+$Script:AppVersion = "2.22"
 # Relais automatique vers la mise à jour utilisateur (%LocalAppData%) si plus récente que Program Files
 $userMinIse = Join-Path -Path $env:LOCALAPPDATA -ChildPath "MiniISE7\MinISE.ps1"
 if (-not [string]::IsNullOrWhiteSpace($PSCommandPath) -and
