@@ -1,9 +1,9 @@
 {
-  "version": "2.25",
+  "version": "2.26",
   "fileName": "MinISE.ps1",
-  "sha256": "711EAA44E49164690D0EFFA9C7BC37A66CD52928AF2F6B1840B66EB45CA324EC",
+  "sha256": "9EB8AFE24C98ED5A418A9B67E9CD14980FE37D90D4BA5407398811F2CB9EBC28",
   "iconSha256": "8D0842BC6728BF4002B4CC462A62F22C16FACC476C75885BF2BEF808C4709A9A",
-  "publishedAt": "2026-12-29T10:06:20Z",
+  "publishedAt": "2026-12-29T17:56:57Z",
   "downloadUrl": "https://github.com/coworkom/MinISE/releases/latest/download/MinISE.ps1",
-  "notes": "MinISE v2.25\r\n\r\n- install.ps1 and uninstall.ps1 translated to English (y/N prompts) and standardized to pure ASCII (UTF-8 without BOM)\r\n- install.ps1 hardened with SHA-256 verification before Move-Item and -ErrorAction Stop on downloads/moves\r\n- Automatic migration of config.json/recent.json from legacy %LOCALAPPDATA%\\MiniISE7 to %LOCALAPPDATA%\\MinISE with safety guards (plus optional cleanup in uninstall.ps1 respecting -KeepData)\r\n- MinISE.ps1 cleaned to pure ASCII (UTF-8 without BOM) and remaining French comments/Python errors translated"
+  "notes": "Release MinISE v2.26"
 }

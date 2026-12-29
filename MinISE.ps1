@@ -1,4 +1,20 @@
-#Requires -Version 7.0
+﻿# Requires -Version 7.0
+# MinISE - Lightweight PowerShell 7 script editor
+# Copyright (c) 2026 coworkom
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program. If not, see <https://www.gnu.org/licenses/>.
+
 param(
     [switch]$HideConsole,
 
@@ -6,7 +22,7 @@ param(
     [string[]]$FilePath
 )
 
-$Script:AppVersion = "2.25"
+$Script:AppVersion = "2.26"
 # Automatically hand off to the user-level update (%LocalAppData%) if newer than Program Files
 $userMinIse = Join-Path -Path $env:LOCALAPPDATA -ChildPath "MinISE\MinISE.ps1"
 if (-not [string]::IsNullOrWhiteSpace($PSCommandPath) -and
@@ -6561,6 +6577,8 @@ Sync-MinIseUninstallRegistry
         } catch {}
     }
 }
+
+
 
 
 
