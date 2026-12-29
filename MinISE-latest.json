@@ -1,9 +1,9 @@
 {
-  "version": "2.22",
+  "version": "2.23",
   "fileName": "MinISE.ps1",
-  "sha256": "1E78B29EC99516B357F63874430726BFED8AA7E203E334DB2EB9BC4E48918905",
+  "sha256": "E706AB855E28E5C831367AE8FDEC2AD4074E52B93BA77E062874D982114120E8",
   "iconSha256": "8D0842BC6728BF4002B4CC462A62F22C16FACC476C75885BF2BEF808C4709A9A",
-  "publishedAt": "2026-12-28T12:14:51Z",
+  "publishedAt": "2026-12-29T07:50:16Z",
   "downloadUrl": "https://github.com/coworkom/MinISE/releases/latest/download/MinISE.ps1",
-  "notes": "Passage en v2.22 : enregistrement de MinISE dans Applications installees Windows (HKCU, sans droits administrateur) ; script uninstall.ps1 finalise et telecharge localement (suppression cle HKCU, options -KeepData/-Force/-PauseOnExit, detection et nettoyage optionnel de l'ancien dossier Program Files\\PowerShell\\7\\Modules\\MinISE) ; synchronisation automatique de DisplayVersion, EstimatedSize et InstallDate au demarrage et lors de l'auto-update ; retrait du numero de version dans la description des raccourcis (install.ps1 et auto-updater)."
+  "notes": "Release MinISE v2.23"
 }

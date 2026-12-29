@@ -1,6 +1,8 @@
 # MinISE
 
-Lightweight, portable PowerShell 7 ISE replacement built with WPF and AvalonEdit. No Electron, no heavy installer.
+Lightweight, portable PowerShell 7 ISE replacement built with WPF and AvalonEdit. No Electron, no heavy installer — designed by a sysadmin for servers and domain-joined workstations.
+
+> **Why not VS Code?** VS Code is brilliant for full development workflows, and MinISE isn't trying to replace it. MinISE is built for sysadmins who want an instant, portable, single-file editor to run, inspect, and troubleshoot PowerShell 7 scripts directly on servers without installing a heavy IDE.
 
 ## Install
 
@@ -8,22 +10,90 @@ Lightweight, portable PowerShell 7 ISE replacement built with WPF and AvalonEdit
 irm https://raw.githubusercontent.com/coworkom/MinISE/main/install.ps1 | iex
 ```
 
+Installs into `%LOCALAPPDATA%\MiniISE7`, creates Desktop and Start Menu shortcuts, and registers MinISE in Windows **Installed apps** (`HKCU`, no administrator rights required).
+
+## Design Choices (Sysadmin-First)
+
+- **Single-file architecture (`MinISE.ps1`)** — A deliberate choice for portability, integrity, and enterprise deployment:
+  - One exact **SHA-256** hash verified by the installer and auto-updater against `MinISE-latest.json`.
+  - One `.ps1` file to transfer and **Authenticode-sign** internally in production environments (no tree of `.psm1`/`.psd1` modules to juggle and re-sign on every update).
+  - Inline C# keeps the WPF/AvalonEdit UI responsive without shipping extra compiled DLLs.
+- **Built-in `RunAs` / User–Admin toggle** — Switching Active Directory accounts works smoothly with **KeePass Auto-Type**, where Windows' standard `Shift + right-click` is often awkward or unusable on domain-joined workstations and servers.
+- **Resource monitor bar (CPU / RAM / NET)** — Lets you keep an eye on system load while running heavy scripts or remote jobs without jumping back and forth to Task Manager.
+- **Plain-text & auditable** — Unlike Microsoft's proprietary PowerShell ISE, the entire source is readable plain text.
+
 ## Features
 
 - **Native PowerShell 7 console** with **F5** (run script) and **F8** (run selection or current line)
 - **Live syntax checking** with inline error underlines in the editor
-- **Script analysis panel**: inspect modules, commands, syntax errors, and generate a text report
+- **Script analysis panel**: non-modal window to inspect modules, commands, syntax errors, insert `#Requires` statements, and generate a text report
 - **Commands bank & history**: browse command help, insert commands directly, and recall previous executions
 - **Multi-tab editor**: recent files, configurable save-before-run prompt, extended Open / Save As filters, and automatic UTF-8 encoding (with BOM for PowerShell, without BOM for web/Python files)
-- **One-click User / Admin toggle** to switch elevation mode
-- **Portable & verifiable**: self-contained script with built-in SHA-256 integrity check and update manifest (`MinISE-latest.json`)
+- **One-click User / Admin toggle & `RunAs`** to switch elevation or Active Directory account
+- **Portable & verifiable**: self-contained script with built-in Authenticode + SHA-256 integrity check and update manifest (`MinISE-latest.json`)
 - **Handy quick-edit extras** *(not meant to replace dedicated editors like Notepad++)*: plain-text mode plus basic AvalonEdit highlighting for common formats (`.py`, `.html`/`.htm`, `.php`, `.css`, `.js`, `.json`, `.xml`, `.md`). `.html`/`.htm` opens in the default browser on **F5**, basic `.py` scripts run via **F5 / F8** (with auto-indent and guides), and `.php`/web/text files are safely blocked from PowerShell execution.
 
 ## Quick Start
 
 - **Requirements**: Windows 10/11 or Windows Server, PowerShell 7 (`pwsh`). *Optional: Python 3 in `PATH`.*
-- **Download**: grab `MinISE.ps1`, `ICSharpCode.AvalonEdit.dll`, and `MinISE.ico` from [Releases](https://github.com/coworkom/MinISE/releases/latest), or run `install.ps1`.
-- **Launch**: `pwsh -File .\MinISE.ps1` *(requires PowerShell 7, not Windows PowerShell 5.1)*.
+- **Installed mode**: run the `install.ps1` one-liner above, then launch **MinISE** from the Desktop or Start Menu.
+- **Portable mode**: download `MinISE.ps1`, `ICSharpCode.AvalonEdit.dll`, and `MinISE.ico` from [Releases](https://github.com/coworkom/MinISE/releases/latest) into any folder and run:
+  ```powershell
+  pwsh -File .\MinISE.ps1
+  ```
+  *(Requires PowerShell 7, not Windows PowerShell 5.1. Portable mode does not touch the Windows registry.)*
+
+## How-To & Usage Guide
+
+### Running Scripts & Interactive Prompts
+- Press **F5** to run the entire active script, or **F8** to run only the highlighted selection (or current line).
+- When a script calls `Read-Host`, the console prompt input is automatically highlighted and focused so you can type immediately.
+- Use the **Commands bank** to search cmdlets, view help, or insert commands straight into the editor, and the **History** tab to recall previous runs.
+
+### Switching Accounts & Elevation (`User / Admin` & `RunAs`)
+- Click the **User / Admin** button to relaunch MinISE in the opposite elevation mode (standard user ↔ Administrator).
+- Use the **RunAs** menu to start MinISE under another Active Directory account — designed to work reliably with **KeePass Auto-Type** on domain-joined machines. The active AD account is displayed in the title bar.
+
+### Analysing a Script
+- Open the **Script Analysis** panel to inspect external modules, commands used, and syntax errors in the current tab.
+- The analysis window is **non-modal**, so you can scroll, edit, and re-run your script in the main window side by side.
+- If external non-core modules are detected, use the **`#Requires`** button to generate the corresponding `#Requires -Modules` header, or export a plain-text report.
+
+### Verifying Integrity & Updates
+- Open **About** to view the live integrity status:
+  1. **Authenticode** signature check (Code Signing EKU, issuer, and expiry)
+  2. **SHA-256** comparison against the published `MinISE-latest.json` manifest
+- MinISE checks for updates automatically, verifies the SHA-256 hash before applying anything, and keeps its Windows **Installed apps** metadata (`DisplayVersion`, `EstimatedSize`, `InstallDate`) in sync.
+
+### Quick-Editing Non-PowerShell Files
+- **`.py`**: runs via `python`/`py` inside the MinISE console on **F5 / F8**, with automatic 4-space indentation after `:`.
+- **`.html` / `.htm`**: opens in your default web browser on **F5**.
+- **`.php`, `.css`, `.js`, `.json`, `.xml`, `.md`, `.txt`**: syntax highlighting only; PowerShell execution is blocked to prevent accidental runs.
+
+## Keyboard Shortcuts
+
+| Shortcut | Action |
+| :--- | :--- |
+| **F5** | Run current script (or open `.html` in browser / run `.py`) |
+| **F8** | Run selected text or current line |
+| **Ctrl+N** | New tab |
+| **Ctrl+O** | Open file |
+| **Ctrl+S** | Save current file |
+| **Ctrl+W** | Close current tab |
+| **Ctrl+F / Ctrl+H** | Find / Replace |
+| **Ctrl+Z / Ctrl+Y** | Undo / Redo |
+
+## Uninstall
+
+- **From Windows**: open **Settings → Apps → Installed apps**, find **MinISE**, and click **Uninstall**.
+- **From PowerShell**:
+  ```powershell
+  pwsh -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\MiniISE7\uninstall.ps1"
+  ```
+  *Options:*
+  - `-KeepData` — Keep local configuration and data files.
+  - `-Force` — Skip confirmation prompts.
+  - `-PauseOnExit` — Keep the console window open after completion.
 
 ## Screenshots
 
@@ -99,5 +169,4 @@ irm https://raw.githubusercontent.com/coworkom/MinISE/main/install.ps1 | iex
     </td>
   </tr>
 </table>
-
 

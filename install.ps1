@@ -6,7 +6,7 @@ $miBase  = "https://github.com/$miRepo/releases/latest/download"
 $miDir   = Join-Path $env:LOCALAPPDATA "MiniISE7"
 $miAppId = "Coworkom.MinISE"
 
-# 1. TLS 1.2 pour Windows PowerShell 5.1
+# 1. TLS 1.2 for Windows PowerShell 5.1
 if ($PSVersionTable.PSVersion.Major -lt 6) {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 }
@@ -41,7 +41,7 @@ if (-not $miPwsh) {
 }
 Write-Host "[OK] PowerShell 7 : $miPwsh" -ForegroundColor Green
 
-# 3. Telecharger le manifeste + les 3 fichiers dans %LOCALAPPDATA%\MiniISE7
+# 3. Download the manifest + the 3 files into %LOCALAPPDATA%\MiniISE7
 New-Item -ItemType Directory -Path $miDir -Force | Out-Null
 try {
     $miMan = Invoke-RestMethod -Uri "$miBase/MinISE-latest.json" -TimeoutSec 20
@@ -69,7 +69,7 @@ try {
     return
 }
 
-# 3b. Telecharger uninstall.ps1 en local (pour Windows "Applications installees")
+# 3b. Download uninstall.ps1 locally (for Windows "Installed apps")
 $miUninstPath = Join-Path $miDir "uninstall.ps1"
 $miUninstUrls = @(
     "$miBase/uninstall.ps1",
@@ -88,7 +88,7 @@ foreach ($miU in $miUninstUrls) {
     }
 }
 
-# 4. Marqueur AppUserModelID pour regrouper l'icone dans la barre des taches
+# 4. AppUserModelID marker to group the icon on the taskbar
 if (-not ('MinIseLnk' -as [type])) {
     Add-Type -TypeDefinition @'
 using System;
@@ -132,7 +132,7 @@ public static class MinIseLnk {
 '@
 }
 
-# 5. Recreer proprement les raccourcis (Bureau + Menu Demarrer) sans fenetre noire
+# 5. Cleanly recreate shortcuts (Desktop + Start Menu) without a black console window
 $miConhost  = Join-Path $env:SystemRoot "System32\conhost.exe"
 $miPs1Path  = Join-Path $miDir "MinISE.ps1"
 $miIcoPath  = Join-Path $miDir "MinISE.ico"
@@ -162,7 +162,7 @@ foreach ($miLnkPath in $miLnkList) {
     Write-Host ("[OK] {0} | hr=0x{1:X8} | AppID='{2}'" -f $miLnkPath, $miHr, $miChkId) -ForegroundColor Green
 }
 
-# 6. Inscrire MinISE dans "Applications installees" (HKCU, sans droits admin)
+# 6. Register MinISE in "Installed apps" (HKCU, no admin rights required)
 if (Test-Path -LiteralPath $miUninstPath -PathType Leaf) {
     $miBytes      = (Get-ChildItem -LiteralPath $miDir -Recurse -File -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
     $miSizeKB     = [int][math]::Max(1, [math]::Round($miBytes / 1KB))

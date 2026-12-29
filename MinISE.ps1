@@ -1,4 +1,4 @@
-#Requires -Version 7.0
+﻿#Requires -Version 7.0
 param(
     [switch]$HideConsole,
 
@@ -6,8 +6,8 @@ param(
     [string[]]$FilePath
 )
 
-$Script:AppVersion = "2.22"
-# Relais automatique vers la mise à jour utilisateur (%LocalAppData%) si plus récente que Program Files
+$Script:AppVersion = "2.23"
+# Automatically hand off to the user-level update (%LocalAppData%) if newer than Program Files
 $userMinIse = Join-Path -Path $env:LOCALAPPDATA -ChildPath "MiniISE7\MinISE.ps1"
 if (-not [string]::IsNullOrWhiteSpace($PSCommandPath) -and
     ($PSCommandPath -ne $userMinIse) -and
@@ -22,7 +22,7 @@ if (-not [string]::IsNullOrWhiteSpace($PSCommandPath) -and
 }
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Windows.Forms
 
-# Identite Windows commune (AppUserModelID) pour regrouper l'icone dans la barre des taches
+# Shared Windows identity (AppUserModelID) to group the icon on the taskbar
 if (-not ('MinIseTaskbar' -as [type])) {
     Add-Type -TypeDefinition @'
 using System;
@@ -121,7 +121,7 @@ try {
     }
 } catch {}
 
-# 0. Immediate WPF Splash Screen ("Fenêtre de patience")
+# 0. Immediate WPF Splash Screen
 $Script:SplashWindow = $null
 $Script:SplashStatus = $null
 
@@ -1655,7 +1655,7 @@ function Switch-UserAdminMode {
     }
 }
 
-# Forcer la barre de titre propre avec le compte AD actif
+# Enforce a clean title bar showing the active AD account
 $Window.Title = "MinISE v$Script:AppVersion (PS $($PSVersionTable.PSVersion)) — $([System.Security.Principal.WindowsIdentity]::GetCurrent().Name)"
 
 function Start-MinIseAsOtherAccount {
@@ -1728,7 +1728,7 @@ function Show-MinIseModeDialog {
     $lblInfo.Margin = "0,0,0,12"
     [void]$panel.Children.Add($lblInfo)
 
-    # Choix du mode cible (pré-sélectionne le mode opposé)
+    # Target mode selection (pre-selects the opposite mode)
     $modePanel = New-Object System.Windows.Controls.StackPanel
     $modePanel.Orientation = "Horizontal"
     $modePanel.Margin = "0,0,0,12"
@@ -2607,7 +2607,7 @@ function Sync-MinIseUninstallRegistry {
 
     try {
         $regPath = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MinISE'
-        # Respecter le mode portable : ne rien creer si install.ps1 n'a pas enregistre MinISE
+        # Respect portable mode: do not create anything if install.ps1 has not registered MinISE
         if (-not (Test-Path -Path $regPath)) { return }
         if ([string]::IsNullOrWhiteSpace($Version)) { return }
 
@@ -2626,7 +2626,7 @@ function Sync-MinIseUninstallRegistry {
         $curVer  = if ($current -and $current.PSObject.Properties['DisplayVersion']) { [string]$current.DisplayVersion } else { '' }
         $curSize = if ($current -and $current.PSObject.Properties['EstimatedSize'])  { [int]$current.EstimatedSize }     else { -1 }
 
-        # Eviter de reparcourir le disque a chaque lancement si deja aligne
+        # Avoid rescanning the disk on every launch if already aligned
         if (-not $Force -and $curVer -eq $Version -and $curSize -gt 0) { return }
 
         $sumObj = Get-ChildItem -LiteralPath $InstallDir -Recurse -File -ErrorAction SilentlyContinue |
@@ -2646,7 +2646,7 @@ function Sync-MinIseUninstallRegistry {
             New-ItemProperty -Path $regPath -Name 'EstimatedSize' -Value $sizeKB -PropertyType DWord -Force | Out-Null
         }
     } catch {
-        # Ne jamais bloquer le demarrage ou l'auto-update pour une ecriture registre
+        # Never block startup or auto-update due to a registry write
     }
 }
 
@@ -2974,7 +2974,7 @@ function Get-MinISEIntegrityStatus {
         }
     }
 
-    # 1. Authenticode (EKU Code Signing + DN Issuer exact éventuel + expiration)
+    # 1. Authenticode (Code Signing EKU + optional exact Issuer DN + expiry)
     $ekuOids = @()
     if ($cert) {
         $ekuExt = $cert.Extensions | Where-Object {
@@ -3009,7 +3009,7 @@ function Get-MinISEIntegrityStatus {
         "$sigShort (No certificate)"
     }
 
-    # 2. Comparaison SHA-256 face au manifeste publié
+    # 2. SHA-256 comparison against the published manifest
     $manifestStatus = "Skipped"
     $manifestMatch  = $null
     if (-not $SkipManifest) {
@@ -3044,7 +3044,7 @@ function Get-MinISEIntegrityStatus {
         }
     }
 
-    # 3. Statut synthétique factuel
+    # 3. Concise factual status
     $sigTampered = ($sig.Status -in @('HashMismatch', 'NotTimeValid', 'NotTimeNested', 'Revoked')) -or
                    ($sig.Status -eq 'Valid' -and (-not $issuerOk -or -not $thumbOk -or -not $ekuOk))
     $overall = if ($manifestStatus -like "MISMATCH*" -or $sigTampered) {
@@ -4818,12 +4818,12 @@ function Update-EditorSyntaxErrors {
     $renderer = $Script:SyntaxRenderers[$Editor]
     if ($null -eq $renderer) { return }
 
-    # Memorise la coloration PowerShell par defaut au premier passage
+    # Cache default PowerShell syntax highlighting on first pass
     if ($null -eq $Script:PsSyntaxHighlighting -and $null -ne $Editor.SyntaxHighlighting) {
         $Script:PsSyntaxHighlighting = $Editor.SyntaxHighlighting
     }
 
-    # Recupere le chemin du fichier associe a l'onglet (Tag ou ToolTip)
+    # Retrieve the file path associated with the tab (Tag or ToolTip)
     $filePath = $null
     $tab = $Tabs.Items | Where-Object { $_.Content -eq $Editor } | Select-Object -First 1
     foreach ($candidate in @($Editor.Tag, $(if ($tab) { $tab.Tag }), $(if ($tab) { $tab.ToolTip }))) {
@@ -4836,7 +4836,7 @@ function Update-EditorSyntaxErrors {
         }
     }
 
-    # Desactive coloration + soulignements uniquement pour un vrai fichier disque non-PowerShell
+    # Disable syntax highlighting and underlines only for an actual non-PowerShell file on disk
     $isPsFile = $true
     if (-not [string]::IsNullOrWhiteSpace($filePath)) {
         $cleanPath = $filePath.Trim().TrimEnd('*').Trim()
@@ -5012,7 +5012,7 @@ public class MinIsePyIndentGuideRenderer : IBackgroundRenderer
     $editor.TextArea.TextView.BackgroundRenderers.Add((New-Object 'MinIsePyIndentGuideRenderer'))
     $editor.Options.IndentationSize = 4
 
-    # PythonAutoIndent : auto-indentation (+4 espaces apres ':') sur Entree pour les fichiers .py
+    # PythonAutoIndent: auto-indent (+4 spaces after ':') on Enter for .py files
     $editor.TextArea.Add_PreviewKeyDown({
         param($sender, $e)
         if ($e.Key -ne [System.Windows.Input.Key]::Return -or $e.KeyboardDevice.Modifiers -ne [System.Windows.Input.ModifierKeys]::None) { return }
@@ -5292,7 +5292,7 @@ function Invoke-EditorCode {
             $startLine = 1
             $tabName = (Get-TabTitle -Tab $currentTab).TrimEnd('*')
 
-            # Detection fichier Python (.py) -> execution via python/py dans la console MinISE
+            # Detect Python file (.py) -> run via python/py inside the MinISE console
             $pyPath = $null
             foreach ($cand in @($editor.Tag, $currentTab.Tag, $currentTab.ToolTip)) {
                 if ($cand -is [string] -and -not [string]::IsNullOrWhiteSpace($cand)) { $pyPath = $cand; break }
@@ -5394,7 +5394,7 @@ $Window.Add_Closing({
     }
 })
 
-# Mise en évidence visuelle + focus auto de PromptInput pendant un Read-Host
+# Visual highlight + auto-focus on PromptInput during Read-Host
 $Script:OrigPromptBg     = $PromptInput.Background
 $Script:OrigPromptBorder = $PromptInput.BorderBrush
 $Script:OrigPromptThick  = $PromptInput.BorderThickness
@@ -6561,6 +6561,7 @@ Sync-MinIseUninstallRegistry
         } catch {}
     }
 }
+
 
 
 
