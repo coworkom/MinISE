@@ -10,7 +10,7 @@ Lightweight, portable PowerShell 7 ISE replacement built with WPF and AvalonEdit
 irm https://raw.githubusercontent.com/coworkom/MinISE/main/install.ps1 | iex
 ```
 
-Installs into `%LOCALAPPDATA%\MiniISE7`, creates Desktop and Start Menu shortcuts, and registers MinISE in Windows **Installed apps** (`HKCU`, no administrator rights required).
+Installs into `%LOCALAPPDATA%\MinISE`, creates Desktop and Start Menu shortcuts, and registers MinISE in Windows **Installed apps** (`HKCU`, no administrator rights required).
 
 ## Design Choices (Sysadmin-First)
 
@@ -88,7 +88,7 @@ Installs into `%LOCALAPPDATA%\MiniISE7`, creates Desktop and Start Menu shortcut
 - **From Windows**: open **Settings → Apps → Installed apps**, find **MinISE**, and click **Uninstall**.
 - **From PowerShell**:
   ```powershell
-  pwsh -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\MiniISE7\uninstall.ps1"
+  pwsh -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\MinISE\uninstall.ps1"
   ```
   *Options:*
   - `-KeepData` — Keep local configuration and data files.

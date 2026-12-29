@@ -1,4 +1,4 @@
-﻿#Requires -Version 7.0
+#Requires -Version 7.0
 param(
     [switch]$HideConsole,
 
@@ -6,9 +6,9 @@ param(
     [string[]]$FilePath
 )
 
-$Script:AppVersion = "2.23"
+$Script:AppVersion = "2.24"
 # Automatically hand off to the user-level update (%LocalAppData%) if newer than Program Files
-$userMinIse = Join-Path -Path $env:LOCALAPPDATA -ChildPath "MiniISE7\MinISE.ps1"
+$userMinIse = Join-Path -Path $env:LOCALAPPDATA -ChildPath "MinISE\MinISE.ps1"
 if (-not [string]::IsNullOrWhiteSpace($PSCommandPath) -and
     ($PSCommandPath -ne $userMinIse) -and
     (Test-Path -LiteralPath $userMinIse)) {
@@ -83,7 +83,7 @@ public static class MinIseTaskbar {
 [void][MinIseTaskbar]::SetCurrentProcessExplicitAppUserModelID("Coworkom.MinISE")
 
 # Early log path & WPF Dispatcher guard (prevents Win32/HwndTarget message bursts from terminating pwsh.exe)
-$Script:EarlyAppDir   = Join-Path $env:LOCALAPPDATA "MiniISE7"
+$Script:EarlyAppDir   = Join-Path $env:LOCALAPPDATA "MinISE"
 $Script:EarlyCrashLog = Join-Path $Script:EarlyAppDir "crash.log"
 if (-not (Test-Path $Script:EarlyAppDir)) {
     try { [void](New-Item -ItemType Directory -Path $Script:EarlyAppDir -Force) } catch {}
@@ -864,7 +864,7 @@ if ($HideConsole) {
 # 1. Configuration, folders, working directory & crash log
 $ExeDir     = [System.AppContext]::BaseDirectory
 $ScriptDir  = if ($PSScriptRoot) { $PSScriptRoot } else { $ExeDir }
-$AppDir     = Join-Path $env:LOCALAPPDATA "MiniISE7"
+$AppDir     = Join-Path $env:LOCALAPPDATA "MinISE"
 $LocalDll   = Join-Path $ScriptDir "ICSharpCode.AvalonEdit.dll"
 $ExeDll     = Join-Path $ExeDir "ICSharpCode.AvalonEdit.dll"
 $CacheDll   = Join-Path $AppDir "ICSharpCode.AvalonEdit.dll"
@@ -1471,7 +1471,7 @@ $Script:AppIconSource = $null
 try {
     $icoCandidate = @(
         (Join-Path $PSScriptRoot "MinISE.ico"),
-        (Join-Path $env:LOCALAPPDATA "MiniISE7\MinISE.ico"),
+        (Join-Path $env:LOCALAPPDATA "MinISE\MinISE.ico"),
         "C:\Program Files\PowerShell\7\Modules\MinISE\MinISE.ico"
     ) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
 
@@ -2600,7 +2600,7 @@ $Script:UpdateBaseUrl = $Script:GitHubReleaseBaseUrl
 
 function Sync-MinIseUninstallRegistry {
     param(
-        [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'MiniISE7'),
+        [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'MinISE'),
         [string]$Version    = $Script:AppVersion,
         [switch]$Force
     )
@@ -2653,7 +2653,7 @@ function Sync-MinIseUninstallRegistry {
 function Invoke-MinIseUpdateCheck {
     param(
         [Alias("ShareRoot")][string]$BaseUrl = $Script:GitHubReleaseBaseUrl,
-        [string]$DownloadDir = (Join-Path $env:LOCALAPPDATA "MiniISE7\Updates"),
+        [string]$DownloadDir = (Join-Path $env:LOCALAPPDATA "MinISE\Updates"),
         [System.Windows.Window]$OwnerDialog = $null
     )
 
@@ -3189,7 +3189,7 @@ function Get-PS7UpdateStatus {
 
 function Start-SafePS7UpdateFromMinISE {
     param(
-        [string]$InstallerPath = (Join-Path $env:LOCALAPPDATA "MiniISE7\Install-PS7.ps1"),
+        [string]$InstallerPath = (Join-Path $env:LOCALAPPDATA "MinISE\Install-PS7.ps1"),
         [string]$MsiPath = ""
     )
 
@@ -3464,7 +3464,7 @@ function Show-AboutDialog {
     $ps7State = @{
         Info      = $null
         ShareRoot = ""
-        Installer = (Join-Path $env:LOCALAPPDATA "MiniISE7\Install-PS7.ps1")
+        Installer = (Join-Path $env:LOCALAPPDATA "MinISE\Install-PS7.ps1")
         UrlToOpen = $null
     }
 

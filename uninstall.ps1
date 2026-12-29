@@ -5,7 +5,7 @@ param(
     [switch]$PauseOnExit
 )
 
-$miDir        = Join-Path $env:LOCALAPPDATA "MiniISE7"
+$miDir        = Join-Path $env:LOCALAPPDATA "MinISE"
 $miRegPath    = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MinISE"
 $miStartDir   = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs"
 $miDeskLnk    = Join-Path ([Environment]::GetFolderPath("Desktop")) "MinISE.lnk"
@@ -75,12 +75,12 @@ if (-not $Force) {
     }
 }
 
-# 3. Close any running instance launched from MiniISE7 (otherwise the DLL remains locked)
+# 3. Close any running instance launched from MinISE (otherwise the DLL remains locked)
 $miProcs = @(Get-CimInstance -ClassName Win32_Process -ErrorAction SilentlyContinue | Where-Object {
     $_.ProcessId -ne $PID -and
     $_.Name -match '^(pwsh|powershell)\.exe$' -and
     $_.CommandLine -and
-    ($_.CommandLine -match 'MiniISE7[\\/]+MinISE\.ps1')
+    ($_.CommandLine -match '(?:MinISE|MiniISE7)[\\/]+MinISE\.ps1')
 })
 
 if ($miProcs.Count -gt 0) {
@@ -103,7 +103,7 @@ if ($miProcs.Count -gt 0) {
     }
 }
 
-# 4. Leave MiniISE7 if the current directory points there (prevents deletion locks)
+# 4. Leave MinISE if the current directory points there (prevents deletion locks)
 $loc = Get-Location
 if ($loc.Provider -and $loc.Provider.Name -eq "FileSystem") {
     $miDirNorm = $miDir.TrimEnd('\')

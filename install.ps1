@@ -3,7 +3,7 @@ $miRepo  = "coworkom/MinISE"
 $miBranch  = "main"
 $miRegPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MinISE"
 $miBase  = "https://github.com/$miRepo/releases/latest/download"
-$miDir   = Join-Path $env:LOCALAPPDATA "MiniISE7"
+$miDir   = Join-Path $env:LOCALAPPDATA "MinISE"
 $miAppId = "Coworkom.MinISE"
 
 # 1. TLS 1.2 for Windows PowerShell 5.1
@@ -41,7 +41,7 @@ if (-not $miPwsh) {
 }
 Write-Host "[OK] PowerShell 7 : $miPwsh" -ForegroundColor Green
 
-# 3. Download the manifest + the 3 files into %LOCALAPPDATA%\MiniISE7
+# 3. Download the manifest + the 3 files into %LOCALAPPDATA%\MinISE
 New-Item -ItemType Directory -Path $miDir -Force | Out-Null
 try {
     $miMan = Invoke-RestMethod -Uri "$miBase/MinISE-latest.json" -TimeoutSec 20
