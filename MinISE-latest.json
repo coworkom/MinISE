@@ -3,7 +3,7 @@
   "fileName": "MinISE.ps1",
   "sha256": "70F848878683B526BD153ACD2B18494F4E69A574E2DBFB694CA3C4F2F09CCAC0",
   "iconSha256": "8D0842BC6728BF4002B4CC462A62F22C16FACC476C75885BF2BEF808C4709A9A",
-  "publishedAt": "2026-12-29T08:28:37Z",
+  "publishedAt": "2026-12-29T08:28:51Z",
   "downloadUrl": "https://github.com/coworkom/MinISE/releases/latest/download/MinISE.ps1",
   "notes": "Release MinISE v2.24"
 }
