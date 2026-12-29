@@ -75,7 +75,7 @@ if (-not $Force) {
     }
 }
 
-# 3. Fermer toute instance active lancee depuis MiniISE7 (sinon la DLL reste verrouillee)
+# 3. Close any running instance launched from MiniISE7 (otherwise the DLL remains locked)
 $miProcs = @(Get-CimInstance -ClassName Win32_Process -ErrorAction SilentlyContinue | Where-Object {
     $_.ProcessId -ne $PID -and
     $_.Name -match '^(pwsh|powershell)\.exe$' -and
@@ -103,7 +103,7 @@ if ($miProcs.Count -gt 0) {
     }
 }
 
-# 4. Sortir de MiniISE7 si le repertoire courant y pointe (evite le blocage de suppression)
+# 4. Leave MiniISE7 if the current directory points there (prevents deletion locks)
 $loc = Get-Location
 if ($loc.Provider -and $loc.Provider.Name -eq "FileSystem") {
     $miDirNorm = $miDir.TrimEnd('\')
@@ -114,7 +114,7 @@ if ($loc.Provider -and $loc.Provider.Name -eq "FileSystem") {
     }
 }
 
-# 5. Supprimer les raccourcis utilisateur (Bureau + Menu Demarrer)
+# 5. Remove user shortcuts (Desktop + Start Menu)
 foreach ($lnk in @($miDeskLnk, $miStartLnk)) {
     if (Test-Path -LiteralPath $lnk -PathType Leaf) {
         try {
@@ -130,7 +130,7 @@ if (Test-Path -LiteralPath $miPinnedLnk -PathType Leaf) {
     Write-Warning "Raccourci epingle detecte dans la barre des taches : clic droit > Detacher de la barre des taches."
 }
 
-# 6. Nettoyer les fichiers d'application (dont uninstall.ps1) et le dossier Updates
+# 6. Clean up application files (including uninstall.ps1) and the Updates folder
 if ($hasDir) {
     foreach ($f in $miAppFiles) {
         $full = Join-Path $miDir $f
@@ -201,7 +201,7 @@ if ($tmpPreviews.Count -gt 0) {
     Write-Host "[OK] Apercu(s) temporaire(s) nettoye(s) : $($tmpPreviews.Count)" -ForegroundColor Green
 }
 
-# 8. Supprimer l'entree "Applications installees" dans le registre HKCU
+# 8. Remove the "Installed apps" entry from the HKCU registry
 if (Test-Path -LiteralPath $miRegPath) {
     try {
         Remove-Item -LiteralPath $miRegPath -Recurse -Force -ErrorAction Stop
@@ -211,7 +211,7 @@ if (Test-Path -LiteralPath $miRegPath) {
     }
 }
 
-# 9. Detecter et proposer la suppression de l'ancienne installation Program Files (v2.15 ou anterieure)
+# 9. Detect and offer to remove the legacy Program Files installation (v2.15 or earlier)
 if ($hasLegacy) {
     $miIsAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
     Write-Host ""
