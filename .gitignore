@@ -1,38 +1,27 @@
-# Sauvegardes et fichiers de travail
-*.bak
-*.bak_*
+# Backups and temporary files
+*.bak*
+*.tmp
 *.xcf
-audit-nettoyage.txt
-contexte-passe*.txt
 
-# Certificats et secrets
+# Certificates and secrets
 *.pfx
-*.pfx.pwd
 *.pwd
 *.p12
 *.cer
 *.crt
 *.key
 *.pem
+*-ToSign.zip
 
-# Execution locale et journaux
+# Local runtime and logs
 Logs/
 *.log
 Updates/
 Archive/
 config.json
-*.tmp
 
-# Systeme et editeur
+# OS and editor
 Thumbs.db
 Desktop.ini
 .DS_Store
 .vscode/
-*.bak*
-Archives/
-*.odt
-test.py
-Gen_icone_png2ico.ps1
-New-MinIseIcon.ps1
-update.ps1
-*-ToSign.zip
