@@ -1,4 +1,4 @@
-# Desinstallation de PowerShell 7 MinISE (par utilisateur + detection heritage Program Files)
+# Uninstall PowerShell 7 MinISE (per-user + legacy MiniISE7 and Program Files detection)
 param(
     [switch]$KeepData,
     [switch]$Force,
@@ -6,6 +6,7 @@ param(
 )
 
 $miDir        = Join-Path $env:LOCALAPPDATA "MinISE"
+$miOldDir     = Join-Path $env:LOCALAPPDATA "MiniISE7"
 $miRegPath    = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MinISE"
 $miStartDir   = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs"
 $miDeskLnk    = Join-Path ([Environment]::GetFolderPath("Desktop")) "MinISE.lnk"
@@ -18,11 +19,11 @@ $miLegacyLnks = @()
 
 function Wait-MiClose {
     if ($PauseOnExit -and -not $Force) {
-        [void](Read-Host "Appuie sur Entree pour fermer")
+        [void](Read-Host "Press Enter to close")
     }
 }
 
-# Detecter d'eventuels raccourcis globaux pointant vers l'ancien dossier Program Files
+# Detect any global shortcuts pointing to the legacy Program Files folder
 $miWshLeg = New-Object -ComObject WScript.Shell
 foreach ($cand in @(
     (Join-Path ([Environment]::GetFolderPath("CommonDesktopDirectory")) "MinISE.lnk"),
@@ -38,44 +39,46 @@ foreach ($cand in @(
     }
 }
 
-Write-Host "=== Desinstallation de MinISE ===" -ForegroundColor Cyan
+Write-Host "=== Uninstalling MinISE ===" -ForegroundColor Cyan
 
-# 1. Verifier s'il y a quelque chose a desinstaller
+# 1. Check if there is anything to uninstall
 $hasDir       = Test-Path -LiteralPath $miDir -PathType Container
+$hasOldDir    = Test-Path -LiteralPath $miOldDir -PathType Container
 $hasDeskLnk   = Test-Path -LiteralPath $miDeskLnk -PathType Leaf
 $hasStartLnk  = Test-Path -LiteralPath $miStartLnk -PathType Leaf
 $hasReg       = Test-Path -LiteralPath $miRegPath
 $hasLegacyDir = Test-Path -LiteralPath $miLegacyDir -PathType Container
 $hasLegacy    = $hasLegacyDir -or ($miLegacyLnks.Count -gt 0)
 
-if (-not $hasDir -and -not $hasDeskLnk -and -not $hasStartLnk -and -not $hasReg -and -not $hasLegacy) {
-    Write-Host "[OK] Aucune installation MinISE detectee." -ForegroundColor Green
+if (-not $hasDir -and -not $hasOldDir -and -not $hasDeskLnk -and -not $hasStartLnk -and -not $hasReg -and -not $hasLegacy) {
+    Write-Host "[OK] No MinISE installation detected." -ForegroundColor Green
     if (Test-Path -LiteralPath $miPinnedLnk -PathType Leaf) {
-        Write-Warning "Un raccourci epingle subsiste dans la barre des taches : clic droit > Detacher de la barre des taches."
+        Write-Warning "A pinned taskbar shortcut remains: right-click > Unpin from taskbar."
     }
     Wait-MiClose
     return
 }
 
-# 2. Confirmation globale (sauf -Force)
+# 2. Global confirmation (unless -Force)
 if (-not $Force) {
-    Write-Host "Elements cibles :"
-    if ($hasDir)       { Write-Host "  - Dossier   : $miDir" }
-    if ($hasDeskLnk)   { Write-Host "  - Raccourci : $miDeskLnk" }
-    if ($hasStartLnk)  { Write-Host "  - Raccourci : $miStartLnk" }
-    if ($hasReg)       { Write-Host "  - Registre  : $miRegPath" }
-    if ($hasLegacyDir) { Write-Host "  - Heritage  : $miLegacyDir (suppression optionnelle si Admin)" }
-    foreach ($l in $miLegacyLnks) { Write-Host "  - Heritage  : $l" }
+    Write-Host "Targets:"
+    if ($hasDir)       { Write-Host "  - Folder    : $miDir" }
+    if ($hasOldDir)    { Write-Host "  - Legacy    : $miOldDir (optional removal)" }
+    if ($hasDeskLnk)   { Write-Host "  - Shortcut  : $miDeskLnk" }
+    if ($hasStartLnk)  { Write-Host "  - Shortcut  : $miStartLnk" }
+    if ($hasReg)       { Write-Host "  - Registry  : $miRegPath" }
+    if ($hasLegacyDir) { Write-Host "  - Legacy    : $miLegacyDir (optional removal if Admin)" }
+    foreach ($l in $miLegacyLnks) { Write-Host "  - Legacy    : $l" }
 
-    $ans = Read-Host "Continuer la desinstallation ? (o/N)"
-    if ($ans -notmatch '^(o|oui|y|yes)$') {
-        Write-Host "[...] Desinstallation annulee." -ForegroundColor Yellow
+    $ans = Read-Host "Continue uninstallation? (y/N)"
+    if ($ans -notmatch '^(y|yes)$') {
+        Write-Host "[...] Uninstallation canceled." -ForegroundColor Yellow
         Wait-MiClose
         return
     }
 }
 
-# 3. Close any running instance launched from MinISE (otherwise the DLL remains locked)
+# 3. Close any running instance launched from MinISE or MiniISE7 (otherwise the DLL remains locked)
 $miProcs = @(Get-CimInstance -ClassName Win32_Process -ErrorAction SilentlyContinue | Where-Object {
     $_.ProcessId -ne $PID -and
     $_.Name -match '^(pwsh|powershell)\.exe$' -and
@@ -84,33 +87,36 @@ $miProcs = @(Get-CimInstance -ClassName Win32_Process -ErrorAction SilentlyConti
 })
 
 if ($miProcs.Count -gt 0) {
-    Write-Host "[...] Instance(s) MinISE active(s) detectee(s) (PID : $($miProcs.ProcessId -join ', '))." -ForegroundColor Yellow
+    Write-Host "[...] Running MinISE instance(s) detected (PID: $($miProcs.ProcessId -join ', '))." -ForegroundColor Yellow
     $stopIt = $Force
     if (-not $stopIt) {
-        $ansStop = Read-Host "Fermer ces instances maintenant ? (o/N)"
-        $stopIt = ($ansStop -match '^(o|oui|y|yes)$')
+        $ansStop = Read-Host "Close these instances now? (y/N)"
+        $stopIt = ($ansStop -match '^(y|yes)$')
     }
     if ($stopIt) {
         foreach ($p in $miProcs) {
             Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue
         }
         Start-Sleep -Milliseconds 500
-        Write-Host "[OK] Instance(s) fermee(s)." -ForegroundColor Green
+        Write-Host "[OK] Instance(s) closed." -ForegroundColor Green
     } else {
-        Write-Warning "Ferme MinISE manuellement puis relance ce script."
+        Write-Warning "Close MinISE manually, then re-run this script."
         Wait-MiClose
         return
     }
 }
 
-# 4. Leave MinISE if the current directory points there (prevents deletion locks)
+# 4. Leave MinISE or MiniISE7 if the current directory points there (prevents deletion locks)
 $loc = Get-Location
 if ($loc.Provider -and $loc.Provider.Name -eq "FileSystem") {
-    $miDirNorm = $miDir.TrimEnd('\')
     $miCurNorm = $loc.ProviderPath.TrimEnd('\')
-    if ($miCurNorm.Equals($miDirNorm, [System.StringComparison]::OrdinalIgnoreCase) -or
-        $miCurNorm.StartsWith("$miDirNorm\", [System.StringComparison]::OrdinalIgnoreCase)) {
-        Set-Location -LiteralPath $env:TEMP
+    foreach ($dirToLeave in @($miDir, $miOldDir)) {
+        $norm = $dirToLeave.TrimEnd('\')
+        if ($miCurNorm.Equals($norm, [System.StringComparison]::OrdinalIgnoreCase) -or
+            $miCurNorm.StartsWith("$norm\", [System.StringComparison]::OrdinalIgnoreCase)) {
+            Set-Location -LiteralPath $env:TEMP
+            break
+        }
     }
 }
 
@@ -119,15 +125,15 @@ foreach ($lnk in @($miDeskLnk, $miStartLnk)) {
     if (Test-Path -LiteralPath $lnk -PathType Leaf) {
         try {
             Remove-Item -LiteralPath $lnk -Force -ErrorAction Stop
-            Write-Host "[OK] Raccourci supprime : $lnk" -ForegroundColor Green
+            Write-Host "[OK] Shortcut removed: $lnk" -ForegroundColor Green
         } catch {
-            Write-Warning "Impossible de supprimer $lnk : $($_.Exception.Message)"
+            Write-Warning "Could not remove ${lnk}: $($_.Exception.Message)"
         }
     }
 }
 
 if (Test-Path -LiteralPath $miPinnedLnk -PathType Leaf) {
-    Write-Warning "Raccourci epingle detecte dans la barre des taches : clic droit > Detacher de la barre des taches."
+    Write-Warning "Pinned taskbar shortcut detected: right-click > Unpin from taskbar."
 }
 
 # 6. Clean up application files (including uninstall.ps1) and the Updates folder
@@ -137,9 +143,9 @@ if ($hasDir) {
         if (Test-Path -LiteralPath $full -PathType Leaf) {
             try {
                 Remove-Item -LiteralPath $full -Force -ErrorAction Stop
-                Write-Host "[OK] Supprime : $f" -ForegroundColor Green
+                Write-Host "[OK] Removed: $f" -ForegroundColor Green
             } catch {
-                Write-Warning "Impossible de supprimer $full : $($_.Exception.Message)"
+                Write-Warning "Could not remove ${full}: $($_.Exception.Message)"
             }
         }
     }
@@ -153,61 +159,86 @@ if ($hasDir) {
         if (Test-Path -LiteralPath $fullDir -PathType Container) {
             try {
                 Remove-Item -LiteralPath $fullDir -Recurse -Force -ErrorAction Stop
-                Write-Host "[OK] Dossier supprime : $d" -ForegroundColor Green
+                Write-Host "[OK] Folder removed: $d" -ForegroundColor Green
             } catch {
-                Write-Warning "Impossible de supprimer $fullDir : $($_.Exception.Message)"
+                Write-Warning "Could not remove ${fullDir}: $($_.Exception.Message)"
             }
         }
     }
 
-    # Gerer d'eventuels fichiers restants (config, notes, fichiers perso)
+    # Handle any remaining files (config, notes, personal files)
     $remaining = @(Get-ChildItem -LiteralPath $miDir -Force -ErrorAction SilentlyContinue)
     if ($remaining.Count -eq 0) {
         try {
             Remove-Item -LiteralPath $miDir -Force -ErrorAction Stop
-            Write-Host "[OK] Dossier supprime : $miDir" -ForegroundColor Green
+            Write-Host "[OK] Folder removed: $miDir" -ForegroundColor Green
         } catch {
-            Write-Warning "Impossible de supprimer $miDir : $($_.Exception.Message)"
+            Write-Warning "Could not remove ${miDir}: $($_.Exception.Message)"
         }
     } else {
         $removeRest = $false
         if ($KeepData) {
-            Write-Host "[OK] Fichiers restants conserves (-KeepData) : $($remaining.Name -join ', ')" -ForegroundColor Cyan
+            Write-Host "[OK] Remaining files kept (-KeepData): $($remaining.Name -join ', ')" -ForegroundColor Cyan
         } elseif ($Force) {
             $removeRest = $true
         } else {
-            Write-Host "Fichiers restants dans $miDir : $($remaining.Name -join ', ')" -ForegroundColor Yellow
-            $ansRest = Read-Host "Supprimer aussi ces fichiers et le dossier $miDir ? (o/N)"
-            $removeRest = ($ansRest -match '^(o|oui|y|yes)$')
+            Write-Host "Remaining files in ${miDir}: $($remaining.Name -join ', ')" -ForegroundColor Yellow
+            $ansRest = Read-Host "Also remove these files and the folder $miDir? (y/N)"
+            $removeRest = ($ansRest -match '^(y|yes)$')
         }
 
         if ($removeRest) {
             try {
                 Remove-Item -LiteralPath $miDir -Recurse -Force -ErrorAction Stop
-                Write-Host "[OK] Dossier complet supprime : $miDir" -ForegroundColor Green
+                Write-Host "[OK] Full folder removed: $miDir" -ForegroundColor Green
             } catch {
-                Write-Warning "Impossible de supprimer entierement $miDir : $($_.Exception.Message)"
+                Write-Warning "Could not completely remove ${miDir}: $($_.Exception.Message)"
             }
         } elseif (-not $KeepData) {
-            Write-Host "[OK] Fichiers restants conserves dans : $miDir" -ForegroundColor Cyan
+            Write-Host "[OK] Remaining files kept in: $miDir" -ForegroundColor Cyan
         }
     }
 }
 
-# 7. Nettoyer d'eventuels apercus HTML temporaires laisses par F5
+# 6b. Optionally clean up legacy %LOCALAPPDATA%\MiniISE7 folder (v2.23 or earlier)
+if ($hasOldDir) {
+    if ($KeepData) {
+        Write-Host "[OK] Legacy folder kept (-KeepData): $miOldDir" -ForegroundColor Cyan
+    } else {
+        $removeOld = $Force
+        if (-not $removeOld) {
+            Write-Host ""
+            Write-Host "[!] Legacy folder detected: $miOldDir" -ForegroundColor Yellow
+            $ansOld = Read-Host "Remove this legacy MiniISE7 folder as well? (y/N)"
+            $removeOld = ($ansOld -match '^(y|yes)$')
+        }
+        if ($removeOld) {
+            try {
+                Remove-Item -LiteralPath $miOldDir -Recurse -Force -ErrorAction Stop
+                Write-Host "[OK] Legacy folder removed: $miOldDir" -ForegroundColor Green
+            } catch {
+                Write-Warning "Could not remove ${miOldDir}: $($_.Exception.Message)"
+            }
+        } else {
+            Write-Host "[OK] Legacy folder kept: $miOldDir" -ForegroundColor Cyan
+        }
+    }
+}
+
+# 7. Clean up any temporary HTML previews left by F5
 $tmpPreviews = @(Get-ChildItem -LiteralPath ([System.IO.Path]::GetTempPath()) -Filter "MinISE_preview_*" -File -ErrorAction SilentlyContinue)
 if ($tmpPreviews.Count -gt 0) {
     $tmpPreviews | Remove-Item -Force -ErrorAction SilentlyContinue
-    Write-Host "[OK] Apercu(s) temporaire(s) nettoye(s) : $($tmpPreviews.Count)" -ForegroundColor Green
+    Write-Host "[OK] Temporary preview file(s) cleaned up: $($tmpPreviews.Count)" -ForegroundColor Green
 }
 
 # 8. Remove the "Installed apps" entry from the HKCU registry
 if (Test-Path -LiteralPath $miRegPath) {
     try {
         Remove-Item -LiteralPath $miRegPath -Recurse -Force -ErrorAction Stop
-        Write-Host "[OK] Entree registre supprimee : $miRegPath" -ForegroundColor Green
+        Write-Host "[OK] Registry entry removed: $miRegPath" -ForegroundColor Green
     } catch {
-        Write-Warning "Impossible de supprimer $miRegPath : $($_.Exception.Message)"
+        Write-Warning "Could not remove ${miRegPath}: $($_.Exception.Message)"
     }
 }
 
@@ -215,17 +246,17 @@ if (Test-Path -LiteralPath $miRegPath) {
 if ($hasLegacy) {
     $miIsAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
     Write-Host ""
-    Write-Host "[!] Ancienne installation detectee dans Program Files :" -ForegroundColor Yellow
+    Write-Host "[!] Legacy installation detected in Program Files:" -ForegroundColor Yellow
     if ($hasLegacyDir) { Write-Host "  - $miLegacyDir" }
     foreach ($l in $miLegacyLnks) { Write-Host "  - $l" }
 
     if (-not $miIsAdmin) {
-        Write-Warning "Droits Administrateur requis pour supprimer l'installation Program Files. Relance en mode Administrateur si tu veux la nettoyer."
+        Write-Warning "Administrator rights are required to remove the Program Files installation. Re-run as Administrator if you want to clean it up."
     } else {
         $removeLegacy = $Force
         if (-not $removeLegacy) {
-            $ansLeg = Read-Host "Supprimer aussi cette ancienne installation Program Files ? (o/N)"
-            $removeLegacy = ($ansLeg -match '^(o|oui|y|yes)$')
+            $ansLeg = Read-Host "Also remove this legacy Program Files installation? (y/N)"
+            $removeLegacy = ($ansLeg -match '^(y|yes)$')
         }
         if ($removeLegacy) {
             $legProcs = @(Get-CimInstance -ClassName Win32_Process -ErrorAction SilentlyContinue | Where-Object {
@@ -238,17 +269,17 @@ if ($hasLegacy) {
             if ($hasLegacyDir) {
                 try {
                     Remove-Item -LiteralPath $miLegacyDir -Recurse -Force -ErrorAction Stop
-                    Write-Host "[OK] Ancien dossier supprime : $miLegacyDir" -ForegroundColor Green
+                    Write-Host "[OK] Legacy folder removed: $miLegacyDir" -ForegroundColor Green
                 } catch {
-                    Write-Warning "Impossible de supprimer $miLegacyDir : $($_.Exception.Message)"
+                    Write-Warning "Could not remove ${miLegacyDir}: $($_.Exception.Message)"
                 }
             }
             foreach ($l in $miLegacyLnks) {
                 try {
                     Remove-Item -LiteralPath $l -Force -ErrorAction Stop
-                    Write-Host "[OK] Ancien raccourci supprime : $l" -ForegroundColor Green
+                    Write-Host "[OK] Legacy shortcut removed: $l" -ForegroundColor Green
                 } catch {
-                    Write-Warning "Impossible de supprimer $l : $($_.Exception.Message)"
+                    Write-Warning "Could not remove ${l}: $($_.Exception.Message)"
                 }
             }
         }
@@ -256,6 +287,6 @@ if ($hasLegacy) {
 }
 
 Write-Host ""
-Write-Host "[OK] Desinstallation terminee. PowerShell 7 n'a pas ete modifie." -ForegroundColor Green
+Write-Host "[OK] Uninstallation complete. PowerShell 7 was not modified." -ForegroundColor Green
 Wait-MiClose
 

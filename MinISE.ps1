@@ -6,7 +6,7 @@ param(
     [string[]]$FilePath
 )
 
-$Script:AppVersion = "2.24"
+$Script:AppVersion = "2.25"
 # Automatically hand off to the user-level update (%LocalAppData%) if newer than Program Files
 $userMinIse = Join-Path -Path $env:LOCALAPPDATA -ChildPath "MinISE\MinISE.ps1"
 if (-not [string]::IsNullOrWhiteSpace($PSCommandPath) -and
@@ -1656,7 +1656,7 @@ function Switch-UserAdminMode {
 }
 
 # Enforce a clean title bar showing the active AD account
-$Window.Title = "MinISE v$Script:AppVersion (PS $($PSVersionTable.PSVersion)) — $([System.Security.Principal.WindowsIdentity]::GetCurrent().Name)"
+$Window.Title = "MinISE v$Script:AppVersion (PS $($PSVersionTable.PSVersion)) - $([System.Security.Principal.WindowsIdentity]::GetCurrent().Name)"
 
 function Start-MinIseAsOtherAccount {
     param(
@@ -1748,7 +1748,7 @@ function Show-MinIseModeDialog {
 
     [void]$panel.Children.Add($modePanel)
 
-    # Choix du compte AD
+    # AD account selection
     $rbCurrent = New-Object System.Windows.Controls.RadioButton
     $rbCurrent.Content = "Current account ($currentAccount)"
     $rbCurrent.GroupName = "TargetAccount"
@@ -1785,7 +1785,7 @@ function Show-MinIseModeDialog {
         $txtUser.CaretIndex = $txtUser.Text.Length
     })
 
-    # Boutons Lancer / Annuler
+    # Run / Cancel buttons
     $btnPanel = New-Object System.Windows.Controls.StackPanel
     $btnPanel.Orientation = "Horizontal"
     $btnPanel.HorizontalAlignment = "Right"
@@ -2112,9 +2112,9 @@ function Start-AuthWindowWatcher {
     try { $selfHwnd = [System.Windows.Interop.WindowInteropHelper]::new($Window).Handle } catch {}
     $Script:AuthProcNames  = @("Microsoft.AAD.BrokerPlugin", "CredentialUIBroker")
     $Script:AuthTitleHints = @(
-        "Sign in to your account", "Se connecter à votre compte",
+        "Sign in to your account", "Se connecter $([char]0x00E0) votre compte",
         "Pick an account", "Choisir un compte",
-        "Windows Security", "Sécurité Windows",
+        "Windows Security", "S$([char]0x00E9)curit$([char]0x00E9) Windows",
         "Microsoft account", "Compte Microsoft",
         "Work or school account", "Compte professionnel ou scolaire"
     )
@@ -3251,7 +3251,7 @@ function Start-SafePS7UpdateFromMinISE {
 
 function Show-AboutDialog {
     $dlg = New-Object System.Windows.Window
-    $dlg.Title = ("About - PowerShell 7 MinISE v$($Script:AppVersion)") + " — " + [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $dlg.Title = ("About - PowerShell 7 MinISE v$($Script:AppVersion)") + " - " + [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
     $dlg.Width = 530
     $dlg.SizeToContent = [System.Windows.SizeToContent]::Height
     $dlg.WindowStartupLocation = [System.Windows.WindowStartupLocation]::CenterOwner
@@ -4498,7 +4498,7 @@ function Invoke-PowerShellCommand {
 function Show-SaveBeforeRunDialog {
     param([string]$FileName)
     $dlg = New-Object System.Windows.Window
-    $dlg.Title = ("MinISE v$($Script:AppVersion) - Save before running") + " — " + [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $dlg.Title = ("MinISE v$($Script:AppVersion) - Save before running") + " - " + [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
     $dlg.Width = 430
     $dlg.SizeToContent = [System.Windows.SizeToContent]::Height
     $dlg.WindowStartupLocation = [System.Windows.WindowStartupLocation]::CenterOwner
@@ -5253,7 +5253,7 @@ function Invoke-EditorCode {
                 $tmpPy = Join-Path ([System.IO.Path]::GetTempPath()) ("MinISE_sel_" + [guid]::NewGuid().ToString('N') + ".py")
                 [System.IO.File]::WriteAllText($tmpPy, $code, [System.Text.UTF8Encoding]::new($false))
                 $esc = $tmpPy.Replace("'", "''")
-                $pyCmd = "`$py = Get-Command py, python, python3 -ErrorAction SilentlyContinue | Where-Object { `$_.Source -notlike '*\WindowsApps\*' } | Select-Object -First 1; try { if (-not `$py) { Write-Error 'Python introuvable dans le PATH.' } else { `$env:PYTHONIOENCODING='utf-8'; `$env:PYTHONUTF8='1'; [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(`$false); & `$py.Source -u '$esc' } } finally { Remove-Item -LiteralPath '$esc' -Force -ErrorAction SilentlyContinue }"
+                $pyCmd = "`$py = Get-Command py, python, python3 -ErrorAction SilentlyContinue | Where-Object { `$_.Source -notlike '*\WindowsApps\*' } | Select-Object -First 1; try { if (-not `$py) { Write-Error 'Python not found in PATH.' } else { `$env:PYTHONIOENCODING='utf-8'; `$env:PYTHONUTF8='1'; [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(`$false); & `$py.Source -u '$esc' } } finally { Remove-Item -LiteralPath '$esc' -Force -ErrorAction SilentlyContinue }"
                 Invoke-PowerShellCommand -Code $pyCmd -StartLine 1 -SourceTab $currentTab
             } else {
                 Invoke-PowerShellCommand -Code $code -StartLine $startLine -SourceTab $currentTab
@@ -5331,12 +5331,12 @@ function Invoke-EditorCode {
                 $useSaved = ($pyPath -and (Test-Path -LiteralPath $pyPath) -and -not $editor.IsModified)
                 if ($useSaved) {
                     $esc = $pyPath.Replace("'", "''")
-                    $pyCmd = "`$py = Get-Command python, py -ErrorAction SilentlyContinue | Select-Object -First 1; if (-not `$py) { Write-Error 'Python introuvable dans le PATH.' } else { `$env:PYTHONIOENCODING='utf-8'; `$env:PYTHONUTF8='1'; [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(`$false); & `$py.Source -u '$esc' }"
+                    $pyCmd = "`$py = Get-Command python, py -ErrorAction SilentlyContinue | Select-Object -First 1; if (-not `$py) { Write-Error 'Python not found in PATH.' } else { `$env:PYTHONIOENCODING='utf-8'; `$env:PYTHONUTF8='1'; [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(`$false); & `$py.Source -u '$esc' }"
                 } else {
                     $tmpPy = Join-Path ([System.IO.Path]::GetTempPath()) ("MinISE_" + [guid]::NewGuid().ToString('N') + ".py")
                     [System.IO.File]::WriteAllText($tmpPy, $code, [System.Text.UTF8Encoding]::new($false))
                     $esc = $tmpPy.Replace("'", "''")
-                    $pyCmd = "`$py = Get-Command python, py -ErrorAction SilentlyContinue | Select-Object -First 1; try { if (-not `$py) { Write-Error 'Python introuvable dans le PATH.' } else { `$env:PYTHONIOENCODING='utf-8'; `$env:PYTHONUTF8='1'; [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(`$false); & `$py.Source -u '$esc' } } finally { Remove-Item -LiteralPath '$esc' -Force -ErrorAction SilentlyContinue }"
+                    $pyCmd = "`$py = Get-Command python, py -ErrorAction SilentlyContinue | Select-Object -First 1; try { if (-not `$py) { Write-Error 'Python not found in PATH.' } else { `$env:PYTHONIOENCODING='utf-8'; `$env:PYTHONUTF8='1'; [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(`$false); & `$py.Source -u '$esc' } } finally { Remove-Item -LiteralPath '$esc' -Force -ErrorAction SilentlyContinue }"
                 }
                 Invoke-PowerShellCommand -Code $pyCmd -StartLine 1 -SourceTab $currentTab -ScriptLabel $tabName
             } else {

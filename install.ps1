@@ -1,17 +1,18 @@
-# Installation automatique de PowerShell 7 MinISE
-$miRepo  = "coworkom/MinISE"
+# Automated installer for PowerShell 7 MinISE
+$miRepo    = "coworkom/MinISE"
 $miBranch  = "main"
 $miRegPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MinISE"
-$miBase  = "https://github.com/$miRepo/releases/latest/download"
-$miDir   = Join-Path $env:LOCALAPPDATA "MinISE"
-$miAppId = "Coworkom.MinISE"
+$miBase    = "https://github.com/$miRepo/releases/latest/download"
+$miDir     = Join-Path $env:LOCALAPPDATA "MinISE"
+$miOldDir  = Join-Path $env:LOCALAPPDATA "MiniISE7"
+$miAppId   = "Coworkom.MinISE"
 
 # 1. TLS 1.2 for Windows PowerShell 5.1
 if ($PSVersionTable.PSVersion.Major -lt 6) {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 }
 
-# 2. Trouver PowerShell 7 (preferer MSI, sinon alias WindowsApps; sinon winget)
+# 2. Locate PowerShell 7 (prefer MSI, then WindowsApps alias; otherwise winget)
 function Get-MiPwshPath {
     foreach ($miTry in @(
         (Join-Path $env:ProgramFiles "PowerShell\7\pwsh.exe"),
@@ -26,46 +27,56 @@ function Get-MiPwshPath {
 
 $miPwsh = Get-MiPwshPath
 if (-not $miPwsh) {
-    Write-Host "[...] PowerShell 7 absent : installation via winget..." -ForegroundColor Cyan
+    Write-Host "[...] PowerShell 7 not found: installing via winget..." -ForegroundColor Cyan
     $miWinget = Get-Command winget.exe -ErrorAction SilentlyContinue
     if (-not $miWinget) {
-        Write-Warning "winget est introuvable. Installe PowerShell 7 depuis le Microsoft Store puis relance cette commande."
+        Write-Warning "winget was not found. Install PowerShell 7 from the Microsoft Store and re-run this command."
         return
     }
     winget install --id Microsoft.PowerShell --source winget --accept-package-agreements --accept-source-agreements
     $miPwsh = Get-MiPwshPath
     if (-not $miPwsh) {
-        Write-Warning "PowerShell 7 installe mais pwsh.exe pas encore detecte. Ferme puis rouvre le Terminal et relance cette commande."
+        Write-Warning "PowerShell 7 was installed, but pwsh.exe is not detected yet. Close and reopen your terminal, then re-run this command."
         return
     }
 }
-Write-Host "[OK] PowerShell 7 : $miPwsh" -ForegroundColor Green
+Write-Host "[OK] PowerShell 7: $miPwsh" -ForegroundColor Green
 
 # 3. Download the manifest + the 3 files into %LOCALAPPDATA%\MinISE
 New-Item -ItemType Directory -Path $miDir -Force | Out-Null
+$miFile = "MinISE-latest.json"
 try {
-    $miMan = Invoke-RestMethod -Uri "$miBase/MinISE-latest.json" -TimeoutSec 20
+    $miMan = Invoke-RestMethod -Uri "$miBase/MinISE-latest.json" -TimeoutSec 20 -ErrorAction Stop
     if ($miMan -is [string]) { $miMan = $miMan | ConvertFrom-Json }
     foreach ($miFile in @("MinISE.ps1", "ICSharpCode.AvalonEdit.dll", "MinISE.ico")) {
         $miTmp  = Join-Path $miDir "$miFile.tmp"
         $miDest = Join-Path $miDir $miFile
-        Write-Host "[...] Telechargement de $miFile..." -ForegroundColor Cyan
-        Invoke-WebRequest -Uri "$miBase/$miFile" -OutFile $miTmp -UseBasicParsing -TimeoutSec 60
+        Write-Host "[...] Downloading $miFile..." -ForegroundColor Cyan
+        Invoke-WebRequest -Uri "$miBase/$miFile" -OutFile $miTmp -UseBasicParsing -TimeoutSec 60 -ErrorAction Stop
+        $miTmpHash = (Get-FileHash -LiteralPath $miTmp -Algorithm SHA256 -ErrorAction Stop).Hash.ToUpperInvariant()
         if ($miFile -eq "MinISE.ps1") {
-            $miHash = (Get-FileHash -LiteralPath $miTmp -Algorithm SHA256).Hash.ToUpperInvariant()
-            if ($miHash -ne ([string]$miMan.sha256).ToUpperInvariant()) {
+            if ($miTmpHash -ne ([string]$miMan.sha256).ToUpperInvariant()) {
                 Remove-Item -LiteralPath $miTmp -Force -ErrorAction SilentlyContinue
-                Write-Warning "Empreinte SHA-256 invalide pour MinISE.ps1. Installation annulee."
+                Write-Warning "Invalid SHA-256 hash for MinISE.ps1. Installation canceled."
                 return
             }
-            Write-Host "[OK] SHA-256 verifie ($miHash)" -ForegroundColor Green
+            Write-Host "[OK] SHA-256 verified ($miTmpHash)" -ForegroundColor Green
         }
-        Move-Item -LiteralPath $miTmp -Destination $miDest -Force
+        if (Test-Path -LiteralPath $miDest -PathType Leaf) {
+            $miDestHash = (Get-FileHash -LiteralPath $miDest -Algorithm SHA256 -ErrorAction Stop).Hash.ToUpperInvariant()
+            if ($miTmpHash -eq $miDestHash) {
+                Remove-Item -LiteralPath $miTmp -Force -ErrorAction SilentlyContinue
+                Write-Host "[OK] $miFile unchanged (kept existing file)." -ForegroundColor DarkGray
+                continue
+            }
+        }
+        Move-Item -LiteralPath $miTmp -Destination $miDest -Force -ErrorAction Stop
         Unblock-File -LiteralPath $miDest -ErrorAction SilentlyContinue
     }
 } catch {
     Get-ChildItem -LiteralPath $miDir -Filter "*.tmp" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
-    Write-Warning "Echec du telechargement : $($_.Exception.Message)"
+    Write-Warning "Installation failed while processing '${miFile}': $($_.Exception.Message)"
+    Write-Warning "If MinISE is currently open, close it and re-run install.ps1 from a separate terminal."
     return
 }
 
@@ -75,16 +86,104 @@ $miUninstUrls = @(
     "$miBase/uninstall.ps1",
     "https://raw.githubusercontent.com/$miRepo/$miBranch/uninstall.ps1"
 )
+$miUninstOk  = $false
+$miUninstErr = $null
 foreach ($miU in $miUninstUrls) {
+    $miTmpU = "$miUninstPath.tmp"
     try {
-        $miTmpU = "$miUninstPath.tmp"
-        Invoke-WebRequest -Uri $miU -OutFile $miTmpU -UseBasicParsing -TimeoutSec 20
-        Move-Item -LiteralPath $miTmpU -Destination $miUninstPath -Force
+        Invoke-WebRequest -Uri $miU -OutFile $miTmpU -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop
+        $miTmpUHash = (Get-FileHash -LiteralPath $miTmpU -Algorithm SHA256 -ErrorAction Stop).Hash.ToUpperInvariant()
+        if (Test-Path -LiteralPath $miUninstPath -PathType Leaf) {
+            $miDestUHash = (Get-FileHash -LiteralPath $miUninstPath -Algorithm SHA256 -ErrorAction Stop).Hash.ToUpperInvariant()
+            if ($miTmpUHash -eq $miDestUHash) {
+                Remove-Item -LiteralPath $miTmpU -Force -ErrorAction SilentlyContinue
+                Write-Host "[OK] uninstall.ps1 unchanged (kept existing file)." -ForegroundColor DarkGray
+                $miUninstOk = $true
+                break
+            }
+        }
+        Move-Item -LiteralPath $miTmpU -Destination $miUninstPath -Force -ErrorAction Stop
         Unblock-File -LiteralPath $miUninstPath -ErrorAction SilentlyContinue
-        Write-Host "[OK] uninstall.ps1 recupere depuis : $miU" -ForegroundColor Green
+        Write-Host "[OK] uninstall.ps1 downloaded from: $miU" -ForegroundColor Green
+        $miUninstOk = $true
         break
     } catch {
-        Remove-Item -LiteralPath "$miUninstPath.tmp" -Force -ErrorAction SilentlyContinue
+        $miUninstErr = $_.Exception.Message
+        Remove-Item -LiteralPath $miTmpU -Force -ErrorAction SilentlyContinue
+    }
+}
+if (-not $miUninstOk -and $miUninstErr) {
+    Write-Warning "Failed to update uninstall.ps1: $miUninstErr"
+}
+
+# 3c. Migrate user config and clean up legacy %LOCALAPPDATA%\MiniISE7 folder
+if (Test-Path -LiteralPath $miOldDir -PathType Container) {
+    $miCfgCopyOk = $true
+    foreach ($miCfg in @("config.json", "recent.json")) {
+        $miOldCfg = Join-Path $miOldDir $miCfg
+        $miNewCfg = Join-Path $miDir $miCfg
+        if ((Test-Path -LiteralPath $miOldCfg -PathType Leaf) -and -not (Test-Path -LiteralPath $miNewCfg -PathType Leaf)) {
+            try {
+                Copy-Item -LiteralPath $miOldCfg -Destination $miNewCfg -ErrorAction Stop
+                Write-Host "[OK] Migrated $miCfg from legacy MiniISE7 folder." -ForegroundColor Green
+            } catch {
+                $miCfgCopyOk = $false
+                Write-Warning "Could not migrate $miCfg from ${miOldDir}: $($_.Exception.Message)"
+            }
+        }
+    }
+
+    $miOldProcOk  = $true
+    $miOldRunning = @()
+    try {
+        $miOldRunning = @(Get-CimInstance -ClassName Win32_Process -Filter "Name='pwsh.exe' OR Name='powershell.exe'" -ErrorAction Stop |
+            Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -and ($_.CommandLine -match 'MiniISE7[\\/]+MinISE\.ps1') })
+    } catch {
+        $miOldProcOk = $false
+    }
+
+    $miKnownLegacy = @(
+        "MinISE.ps1", "ICSharpCode.AvalonEdit.dll", "MinISE.ico",
+        "uninstall.ps1", "Install-PS7.ps1", "config.json",
+        "recent.json", "MinISE-latest.json", "Updates"
+    )
+    $miEnumOk      = $true
+    $miExtraLegacy = @()
+    try {
+        $miExtraLegacy = @(Get-ChildItem -LiteralPath $miOldDir -Force -ErrorAction Stop |
+            Where-Object { $miKnownLegacy -notcontains $_.Name -and $_.Name -notlike "*.tmp" })
+    } catch {
+        $miEnumOk = $false
+    }
+
+    $miLoc      = Get-Location
+    $miInOldDir = $false
+    if ($miLoc.Provider -and $miLoc.Provider.Name -eq "FileSystem") {
+        $miCwd        = $miLoc.ProviderPath.TrimEnd('\')
+        $miOldDirNorm = $miOldDir.TrimEnd('\')
+        $miInOldDir   = ($miCwd.Equals($miOldDirNorm, [System.StringComparison]::OrdinalIgnoreCase) -or
+                         $miCwd.StartsWith("$miOldDirNorm\", [System.StringComparison]::OrdinalIgnoreCase))
+    }
+
+    if (-not $miCfgCopyOk) {
+        Write-Warning "Legacy MiniISE7 folder kept because settings migration failed."
+    } elseif (-not $miOldProcOk) {
+        Write-Warning "Legacy MiniISE7 folder kept because running processes could not be checked."
+    } elseif ($miOldRunning.Count -gt 0) {
+        Write-Warning "Legacy MiniISE7 folder kept because an older instance is still running (PID: $($miOldRunning.ProcessId -join ', ')). Close it and re-run install.ps1 to remove it."
+    } elseif (-not $miEnumOk) {
+        Write-Warning "Legacy MiniISE7 folder kept because its contents could not be listed."
+    } elseif ($miExtraLegacy.Count -gt 0) {
+        Write-Warning "Legacy MiniISE7 folder kept because extra items were found: $(($miExtraLegacy | Select-Object -ExpandProperty Name) -join ', ')."
+    } elseif ($miInOldDir) {
+        Write-Warning "Legacy MiniISE7 folder kept because the current terminal directory is inside $miOldDir."
+    } else {
+        try {
+            Remove-Item -LiteralPath $miOldDir -Recurse -Force -ErrorAction Stop
+            Write-Host "[OK] Removed legacy folder: $miOldDir" -ForegroundColor Green
+        } catch {
+            Write-Warning "Could not remove legacy folder ${miOldDir}: $($_.Exception.Message)"
+        }
     }
 }
 
@@ -162,6 +261,19 @@ foreach ($miLnkPath in $miLnkList) {
     Write-Host ("[OK] {0} | hr=0x{1:X8} | AppID='{2}'" -f $miLnkPath, $miHr, $miChkId) -ForegroundColor Green
 }
 
+# Warn if a pinned taskbar shortcut still references the legacy MiniISE7 folder
+$miTaskBar = Join-Path $env:APPDATA "Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"
+if (Test-Path -LiteralPath $miTaskBar -PathType Container) {
+    Get-ChildItem -LiteralPath $miTaskBar -Filter "*MinISE*.lnk" -ErrorAction SilentlyContinue | ForEach-Object {
+        try {
+            $miTb = $miWsh.CreateShortcut($_.FullName)
+            if (($miTb.TargetPath + " " + $miTb.Arguments + " " + $miTb.WorkingDirectory + " " + $miTb.IconLocation) -match 'MiniISE7') {
+                Write-Warning "Pinned taskbar shortcut still points to MiniISE7: $($_.FullName). Unpin it and re-pin MinISE from the Start Menu."
+            }
+        } catch {}
+    }
+}
+
 # 6. Register MinISE in "Installed apps" (HKCU, no admin rights required)
 if (Test-Path -LiteralPath $miUninstPath -PathType Leaf) {
     $miBytes      = (Get-ChildItem -LiteralPath $miDir -Recurse -File -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
@@ -184,11 +296,11 @@ if (Test-Path -LiteralPath $miUninstPath -PathType Leaf) {
     New-ItemProperty -Path $miRegPath -Name "UninstallString"      -Value $miUninstCmd                  -PropertyType String -Force | Out-Null
     New-ItemProperty -Path $miRegPath -Name "QuietUninstallString" -Value $miQuietCmd                   -PropertyType String -Force | Out-Null
 
-    Write-Host "[OK] Enregistre dans Applications installees (HKCU) : $miRegPath" -ForegroundColor Green
+    Write-Host "[OK] Registered in Installed apps (HKCU): $miRegPath" -ForegroundColor Green
 } else {
-    Write-Warning "uninstall.ps1 absent : entree Windows 'Applications installees' non creee."
+    Write-Warning "uninstall.ps1 not found: Windows 'Installed apps' entry was not created."
 }
 
-
 Write-Host ""
-Write-Host "[OK] MinISE v$($miMan.version) installe dans : $miDir" -ForegroundColor Green
+Write-Host "[OK] MinISE v$($miMan.version) installed in: $miDir" -ForegroundColor Green
+
