@@ -5,13 +5,13 @@
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D6)
 ![PowerShell](https://img.shields.io/badge/PowerShell-7%2B-5391FE)
 
-Lightweight, portable PowerShell 7 ISE replacement built with WPF and AvalonEdit. No Electron, no heavy installer: designed by a sysadmin for servers, domain-joined machines, and standalone PCs.
+Lightweight, portable PowerShell 7 ISE replacement built with WPF and AvalonEdit. No Electron, no heavy installer: designed by a sysadmin for Windows workstations and servers.
 
 <p align="center">
   <img src="screenshots/minise-main.png" alt="MinISE main interface" width="850" />
 </p>
 
-> **Why not VS Code?** VS Code is brilliant for full development workflows, and MinISE isn't trying to replace it. MinISE is built for sysadmins who want an instant, portable, single-file editor to run, inspect, and troubleshoot PowerShell 7 scripts directly on servers without installing a heavy IDE.
+> **Why not VS Code?** VS Code is brilliant for full development workflows, and MinISE isn't trying to replace it. MinISE is built for sysadmins who want an instant, portable, single-file editor to run, inspect, and troubleshoot PowerShell 7 scripts directly on servers or standalone PCs without installing a heavy IDE.
 
 ## Install
 
@@ -35,7 +35,7 @@ Installs into `%LOCALAPPDATA%\MinISE`, creates Desktop and Start Menu shortcuts,
 
 - **Native PowerShell 7 console** with **F5** (run script) and **F8** (run selection or current line)
 - **Live syntax checking** with inline error underlines in the editor
-- **Script analysis panel**: non-modal window to inspect modules, commands, syntax errors, insert `#Requires` statements, and generate a text report
+- **Script analysis panel**: non-modal window to inspect modules, commands, syntax errors, **static Security (SOC) risk & capabilities** via PowerShell AST (zero execution), insert `#Requires` statements, and generate a text report
 - **Commands bank & history**: browse command help, insert commands directly, and recall previous executions
 - **Multi-tab editor**: recent files, configurable save-before-run prompt, extended Open / Save As filters, and automatic UTF-8 encoding (with BOM for PowerShell, without BOM for web/Python files)
 - **One-click User / Admin toggle & `RunAs`** to switch elevation or Active Directory account
@@ -63,10 +63,11 @@ Installs into `%LOCALAPPDATA%\MinISE`, creates Desktop and Start Menu shortcuts,
 - Click the **User / Admin** button to relaunch MinISE in the opposite elevation mode (standard user ↔ Administrator).
 - Use the **RunAs** menu to start MinISE under another Active Directory account, designed to work reliably with **KeePass Auto-Type** on domain-joined machines. The active AD account is displayed in the title bar.
 
-### Analysing a Script
-- Open the **Script Analysis** panel to inspect external modules, commands used, and syntax errors in the current tab.
+### Analysing a Script (Modules, Errors & Security SOC)
+- Open the **Script Analysis** panel to inspect external modules, commands used, syntax errors, unused variables, and **Security (SOC)** risks in the current tab.
+- The **Security (SOC)** tab evaluates the script statically via PowerShell AST (without executing it), assigns an overall risk level (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`), summarizes detected capabilities ("What this script does"), and lists line-by-line findings (double-click to jump to the line).
 - The analysis window is **non-modal**, so you can scroll, edit, and re-run your script in the main window side by side.
-- If external non-core modules are detected, use the **`#Requires`** button to generate the corresponding `#Requires -Modules` header, or export a plain-text report.
+- If external non-core modules are detected, use the **`#Requires`** button to generate the corresponding `#Requires -Modules` header, or export a plain-text report (including the `[4. SECURITY & SOC SUMMARY]` section).
 
 ### Verifying Integrity & Updates
 - Open **About** to view the live integrity status:
@@ -148,7 +149,13 @@ Installs into `%LOCALAPPDATA%\MinISE`, creates Desktop and Start Menu shortcuts,
       <sub>Script analysis: errors</sub>
     </td>
     <td align="center" width="50%">
-      <img src="screenshots/minise-analysis-text-report.png" alt="Script analysis - text report" width="420" /><br />
+      <img src="screenshots/minise-analysis-security.png" alt="Script analysis - security SOC" width="420" /><br />
+      <sub>Script analysis: Security (SOC)</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2">
+      <img src="screenshots/minise-analysis-text-report.png" alt="Script analysis - text report" width="520" /><br />
       <sub>Script analysis: text report</sub>
     </td>
   </tr>
