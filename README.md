@@ -33,7 +33,9 @@ Installs into `%LOCALAPPDATA%\MinISE`, creates Desktop and Start Menu shortcuts,
 
 ## Features
 
-- **Native PowerShell 7 console** with **F5** (run script) and **F8** (run selection or current line)
+- **Native PowerShell 7 console** with **F5** (run script), **F8** (run selection or current line), and cleaner native CLI `stderr` handling (e.g. `git` status output without false `[Error - Line ...]` prefixes)
+- **Flexible pane layouts & quick restore**: switch between **Top/Bottom** (horizontal split), **Side-by-Side** (vertical split), and **Maximize Script Pane**, with a contextual **Script ↓** restore button when the script pane is collapsed
+- **External & Remote PowerShell 7 sessions**: launch a standalone `pwsh.exe` window directly in the active script's directory, or open a remote `Enter-PSSession` window via the built-in dialog
 - **Live syntax checking** with inline error underlines in the editor
 - **Script analysis panel**: non-modal window to inspect modules, commands, syntax errors, **static Security (SOC) risk & capabilities** via PowerShell AST (zero execution), insert `#Requires` statements, and generate a text report
 - **Commands bank & history**: browse command help, insert commands directly, and recall previous executions
@@ -58,6 +60,11 @@ Installs into `%LOCALAPPDATA%\MinISE`, creates Desktop and Start Menu shortcuts,
 - Press **F5** to run the entire active script, or **F8** to run only the highlighted selection (or current line).
 - When a script calls `Read-Host`, the console prompt input is automatically highlighted and focused so you can type immediately.
 - Use the **Commands bank** to search cmdlets, view help, or insert commands straight into the editor, and the **History** tab to recall previous runs.
+
+### Pane Layouts, External Console & Remote Sessions
+- Use the toolbar layout buttons to switch between **Top/Bottom** (horizontal split), **Side-by-Side** (vertical split), and **Maximize Script Pane** (full-screen editor).
+- If you drag the splitter all the way up to hide the script pane, a **Script ↓** (*Show Script Pane*) button appears in the top-right corner of the console to restore it in one click.
+- Click the **External PowerShell 7** button to open a standalone `pwsh.exe` console directly in the active script's folder, or **Remote PowerShell 7** to launch an `Enter-PSSession` window for a remote host (using current or custom credentials).
 
 ### Switching Accounts & Elevation (`User / Admin` & `RunAs`)
 - Click the **User / Admin** button to relaunch MinISE in the opposite elevation mode (standard user ↔ Administrator).
@@ -106,6 +113,20 @@ Installs into `%LOCALAPPDATA%\MinISE`, creates Desktop and Start Menu shortcuts,
   - `-PauseOnExit`: Keep the console window open after completion.
 
 ## More Screenshots
+
+### Pane Layouts & External PowerShell 7
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="screenshots/minise-main-vertical-split.png" alt="Side-by-side vertical split layout" width="420" /><br />
+      <sub>Side-by-side layout (vertical split)</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="screenshots/minise-main-start-PS7-external.png" alt="Start PowerShell 7 in external window" width="420" /><br />
+      <sub>External PowerShell 7 console</sub>
+    </td>
+  </tr>
+</table>
 
 ### Execution & Commands Bank
 <table>
