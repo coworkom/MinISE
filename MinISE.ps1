@@ -1,4 +1,4 @@
-﻿# Requires -Version 7.0
+# Requires -Version 7.0
 # MinISE - Lightweight PowerShell 7 script editor
 # Copyright (c) 2026 coworkom
 #
@@ -22,7 +22,7 @@ param(
     [string[]]$FilePath
 )
 
-$Script:AppVersion = "2.26"
+$Script:AppVersion = "2.27"
 # Automatically hand off to the user-level update (%LocalAppData%) if newer than Program Files
 $userMinIse = Join-Path -Path $env:LOCALAPPDATA -ChildPath "MinISE\MinISE.ps1"
 if (-not [string]::IsNullOrWhiteSpace($PSCommandPath) -and
@@ -5973,6 +5973,85 @@ function Get-ScriptStaticAnalysis {
     }
 
     $allDiagnostics = @($errorsList) + @($unusedVarsList)
+    
+        # 4. Security / SOC static analysis (AST + regex, no execution)
+    $secFindings     = [System.Collections.Generic.List[psobject]]::new()
+    $secCapabilities = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+
+    $addSecFinding = {
+        param([int]$Line, [string]$Severity, [string]$Category, [string]$Rule, [string]$Detail, [string]$Snippet)
+        $cleanSnip = ($Snippet -replace '\r?\n', ' ').Trim()
+        if ($cleanSnip.Length -gt 90) { $cleanSnip = $cleanSnip.Substring(0, 87) + "..." }
+        [void]$secFindings.Add([PSCustomObject]@{
+            Severity = $Severity
+            Category = $Category
+            Line     = $Line
+            Rule     = $Rule
+            Detail   = $Detail
+            Snippet  = $cleanSnip
+        })
+    }
+
+    $secCmdRules = @{
+        "Invoke-Expression"      = @{ Sev = "CRITICAL"; Cat = "Execution";      Cap = "Dynamic code execution (IEX)";          Detail = "Executes arbitrary string as code (high injection/obfuscation risk)." }
+        "iex"                    = @{ Sev = "CRITICAL"; Cat = "Execution";      Cap = "Dynamic code execution (IEX)";          Detail = "Alias for Invoke-Expression." }
+        "Invoke-WebRequest"      = @{ Sev = "HIGH";     Cat = "Network";        Cap = "Outbound HTTP/HTTPS requests";          Detail = "Downloads or sends data over HTTP/HTTPS." }
+        "iwr"                    = @{ Sev = "HIGH";     Cat = "Network";        Cap = "Outbound HTTP/HTTPS requests";          Detail = "Alias for Invoke-WebRequest." }
+        "Invoke-RestMethod"      = @{ Sev = "HIGH";     Cat = "Network";        Cap = "Outbound REST/API requests";            Detail = "Interacts with remote REST APIs." }
+        "irm"                    = @{ Sev = "HIGH";     Cat = "Network";        Cap = "Outbound REST/API requests";            Detail = "Alias for Invoke-RestMethod." }
+        "Start-BitsTransfer"     = @{ Sev = "HIGH";     Cat = "Network";        Cap = "Background file transfer (BITS)";       Detail = "Transfers files via BITS." }
+        "Add-Type"               = @{ Sev = "HIGH";     Cat = "NativeCode";     Cap = "Inline C# / Win32 API compilation";     Detail = "Compiles C# or loads DLLs (may trigger EDR/AppLocker)." }
+        "Set-ExecutionPolicy"    = @{ Sev = "HIGH";     Cat = "DefenseEvasion"; Cap = "Modifies PowerShell ExecutionPolicy";   Detail = "Attempts to weaken script execution restrictions." }
+        "Add-MpPreference"       = @{ Sev = "CRITICAL"; Cat = "DefenseEvasion"; Cap = "Modifies Windows Defender";             Detail = "Modifies Defender settings or exclusions." }
+        "Set-MpPreference"       = @{ Sev = "CRITICAL"; Cat = "DefenseEvasion"; Cap = "Modifies Windows Defender";             Detail = "Modifies Defender settings or disables protection." }
+        "Remove-Item"            = @{ Sev = "MEDIUM";   Cat = "FileSystem";     Cap = "Deletes files or registry keys";        Detail = "Destructive operation; verify target paths and -Recurse/-Force." }
+        "Set-ItemProperty"       = @{ Sev = "MEDIUM";   Cat = "Registry/FS";    Cap = "Modifies registry or file properties";  Detail = "Can be used for persistence (Run keys) or config changes." }
+        "New-ScheduledTask"      = @{ Sev = "HIGH";     Cat = "Persistence";    Cap = "Creates scheduled tasks";               Detail = "Common persistence mechanism." }
+        "Register-ScheduledTask" = @{ Sev = "HIGH";     Cat = "Persistence";    Cap = "Registers scheduled tasks";             Detail = "Common persistence mechanism." }
+        "New-Service"            = @{ Sev = "HIGH";     Cat = "Persistence";    Cap = "Creates Windows services";              Detail = "Creates a new system service (requires admin)." }
+        "ConvertTo-SecureString" = @{ Sev = "MEDIUM";   Cat = "Credentials";    Cap = "Handles credentials/passwords";         Detail = "Check for hardcoded plaintext passwords (-AsPlainText)." }
+        "Start-Process"          = @{ Sev = "MEDIUM";   Cat = "Execution";      Cap = "Launches external processes";           Detail = "Spawns external executables; check arguments and -Verb RunAs." }
+    }
+
+    $secCmdAsts = $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true)
+    foreach ($sc in $secCmdAsts) {
+        $cName = $sc.GetCommandName()
+        if ($cName -and $secCmdRules.ContainsKey($cName)) {
+            $r = $secCmdRules[$cName]
+            [void]$secCapabilities.Add($r.Cap)
+            & $addSecFinding $sc.Extent.StartLineNumber $r.Sev $r.Cat $cName $r.Detail $sc.Extent.Text
+        }
+    }
+
+    $secRegexRules = @(
+        @{ Name = "EncodedCommand";   Sev = "CRITICAL"; Cat = "Obfuscation";    Cap = "Encoded PowerShell command";            Pattern = '(?i)-(e|ec|enc|encodedcommand)\s+[A-Za-z0-9+/=]{16,}'; Detail = "Base64 encoded command detected." }
+        @{ Name = "FromBase64String"; Sev = "HIGH";     Cat = "Obfuscation";    Cap = "Base64 decoding in memory";             Pattern = '(?i)FromBase64String\s*\('; Detail = "Decodes Base64 payload at runtime." }
+        @{ Name = "NetWebClient";     Sev = "HIGH";     Cat = "Network";        Cap = "Direct .NET WebClient/HttpClient";    Pattern = '(?i)(Net\.WebClient|DownloadString|DownloadFile)'; Detail = "Direct .NET network download." }
+        @{ Name = "HardcodedSecret";  Sev = "HIGH";     Cat = "Credentials";    Cap = "Possible hardcoded secret/token";       Pattern = '(?i)(password|passwd|pwd|apikey|api_key|token|secret)\s*=\s*["''][^"'']{6,}["'']'; Detail = "Potential plaintext secret or password in script." }
+        @{ Name = "BypassFlags";      Sev = "HIGH";     Cat = "DefenseEvasion"; Cap = "ExecutionPolicy Bypass / Hidden";       Pattern = '(?i)(-ExecutionPolicy\s+Bypass|-ep\s+bypass|-w\s+hidden|-WindowStyle\s+Hidden)'; Detail = "Attempts to hide execution or bypass policy." }
+    )
+
+    $codeLines = $Code -split "`r?`n"
+    for ($i = 0; $i -lt $codeLines.Count; $i++) {
+        $lTxt = $codeLines[$i]
+        if ($lTxt -match '^\s*#') { continue }
+        foreach ($rr in $secRegexRules) {
+            if ($lTxt -match $rr.Pattern) {
+                [void]$secCapabilities.Add($rr.Cap)
+                & $addSecFinding ($i + 1) $rr.Sev $rr.Cat $rr.Name $rr.Detail $lTxt
+            }
+        }
+    }
+
+    $secRiskLevel = "LOW"
+    if ($secFindings.Severity -contains "CRITICAL") { $secRiskLevel = "CRITICAL" }
+    elseif ($secFindings.Severity -contains "HIGH") { $secRiskLevel = "HIGH" }
+    elseif ($secFindings.Severity -contains "MEDIUM") { $secRiskLevel = "MEDIUM" }
+
+    $sortedSecFindings     = @($secFindings | Sort-Object Line, Severity)
+    $sortedSecCapabilities = @($secCapabilities | Sort-Object)
+
+    
     $sw.Stop()
 
     # Build plain-text report
@@ -5987,6 +6066,7 @@ function Get-ScriptStaticAnalysis {
     [void]$sb.AppendLine("  - Detected modules  : $($sortedModules.Count) ($missingModuleCount missing)")
     [void]$sb.AppendLine("  - Unique commands   : $($sortedCommands.Count) ($missingCmdCount not found, $dynamicCallCount dynamic call(s))")
     [void]$sb.AppendLine("  - Unused variables  : $($unusedVarsList.Count)")
+    [void]$sb.AppendLine("  - Security risk     : $secRiskLevel ($($sortedSecFindings.Count) finding(s))")
     [void]$sb.AppendLine("")
 
     [void]$sb.AppendLine("[1. MODULES USED]")
@@ -6017,7 +6097,26 @@ function Get-ScriptStaticAnalysis {
             [void]$sb.AppendLine(("  - [{0}] Line {1} : {2}" -f $d.Severity, $d.Line, $d.Detail))
         }
     }
+    
+        [void]$sb.AppendLine("")
+    [void]$sb.AppendLine("[4. SECURITY & SOC SUMMARY]")
+    [void]$sb.AppendLine("  - Overall Risk Level : $secRiskLevel ($($sortedSecFindings.Count) finding(s))")
+    if ($sortedSecCapabilities.Count -eq 0) {
+        [void]$sb.AppendLine("  - Detected Behavior  : No high-risk capabilities detected.")
+    } else {
+        [void]$sb.AppendLine("  - Detected Behavior  :")
+        foreach ($cap in $sortedSecCapabilities) {
+            [void]$sb.AppendLine("      * $cap")
+        }
+    }
+    if ($sortedSecFindings.Count -gt 0) {
+        [void]$sb.AppendLine("  - Findings           :")
+        foreach ($sf in $sortedSecFindings) {
+            [void]$sb.AppendLine(("      - [{0,-8}] Line {1,-4} | {2,-14} | {3} : {4}" -f $sf.Severity, $sf.Line, $sf.Category, $sf.Rule, $sf.Detail))
+        }
+    }
 
+    
     return [PSCustomObject]@{
         ScriptName         = $ScriptName
         LineCount          = $lineCount
@@ -6032,6 +6131,10 @@ function Get-ScriptStaticAnalysis {
         MissingCmdCount    = $missingCmdCount
         DynamicCallCount   = $dynamicCallCount
         TextReport         = $sb.ToString()
+        SecurityRiskLevel    = $secRiskLevel
+        SecurityCapabilities = $sortedSecCapabilities
+        SecurityFindings     = $sortedSecFindings
+
     }
 }
 
@@ -6119,7 +6222,13 @@ function Show-ScriptAnalysisDialog {
     $modColor  = if ($analysis.MissingModuleCount -gt 0) { "#C53030" } else { "#1E293B" }
     $cmdColor  = if ($analysis.MissingCmdCount -gt 0) { "#C53030" } else { "#1E293B" }
     $varColor  = if ($analysis.UnusedVars.Count -gt 0) { "#B7791F" } else { "#2F855A" }
-
+    $secColor  = switch ($analysis.SecurityRiskLevel) {
+        "CRITICAL" { "#9B2C2C" }
+        "HIGH"     { "#C53030" }
+        "MEDIUM"   { "#B7791F" }
+        default    { "#2F855A" }
+    }
+    $secSub    = "$($analysis.SecurityFindings.Count) finding(s)"
     $modSub    = if ($analysis.MissingModuleCount -gt 0) { "$($analysis.MissingModuleCount) missing" } else { "All available" }
     $cmdSub    = if ($analysis.MissingCmdCount -gt 0) { "$($analysis.MissingCmdCount) not found" } else { "All resolved" }
 
@@ -6142,7 +6251,7 @@ function Show-ScriptAnalysisDialog {
             </DockPanel>
         </Border>
 
-        <UniformGrid DockPanel.Dock="Top" Columns="4" Margin="12,10,12,6">
+        <UniformGrid DockPanel.Dock="Top" Columns="5" Margin="12,10,12,6">
             <Border Background="White" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="5" Padding="10,8" Margin="0,0,6,0">
                 <StackPanel>
                     <TextBlock Text="SYNTAX ERRORS" FontSize="10" FontWeight="Bold" Foreground="#64748B"/>
@@ -6169,6 +6278,13 @@ function Show-ScriptAnalysisDialog {
                     <TextBlock Text="UNUSED VARIABLES" FontSize="10" FontWeight="Bold" Foreground="#64748B"/>
                     <TextBlock Text="$($analysis.UnusedVars.Count)" FontSize="20" FontWeight="Bold" Foreground="$varColor" Margin="0,2,0,0"/>
                     <TextBlock Text="Assigned, never read" FontSize="10.5" Foreground="#64748B"/>
+                </StackPanel>
+            </Border>
+            <Border Background="White" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="5" Padding="10,8" Margin="6,0,0,0">
+                <StackPanel>
+                    <TextBlock Text="SECURITY (SOC)" FontSize="10" FontWeight="Bold" Foreground="#64748B"/>
+                    <TextBlock Text="$($analysis.SecurityRiskLevel)" FontSize="20" FontWeight="Bold" Foreground="$secColor" Margin="0,2,0,0"/>
+                    <TextBlock Text="$secSub" FontSize="10.5" Foreground="#64748B"/>
                 </StackPanel>
             </Border>
         </UniformGrid>
@@ -6243,6 +6359,30 @@ function Show-ScriptAnalysisDialog {
                     </DataGrid.Columns>
                 </DataGrid>
             </TabItem>
+            
+            <TabItem Header="Security (SOC) ($($analysis.SecurityFindings.Count))">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="10,8">
+                        <StackPanel>
+                            <TextBlock Name="TxtSecRiskHeader" FontSize="12.5" FontWeight="Bold" Foreground="$secColor"/>
+                            <TextBlock Name="TxtSecCapabilities" FontSize="11.5" Foreground="#334155" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                        </StackPanel>
+                    </Border>
+                    <DataGrid Name="GridSecurity" AutoGenerateColumns="False" IsReadOnly="True"
+                              HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                              HorizontalGridLinesBrush="#E2E8F0" AlternatingRowBackground="#F8FAFC"
+                              RowHeight="25" FontFamily="Consolas" FontSize="12" BorderThickness="0">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Severity" Binding="{Binding Severity}" Width="85" FontWeight="Bold"/>
+                            <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="125"/>
+                            <DataGridTextColumn Header="Line" Binding="{Binding Line}" Width="55"/>
+                            <DataGridTextColumn Header="Rule" Binding="{Binding Rule}" Width="155" FontWeight="SemiBold"/>
+                            <DataGridTextColumn Header="Detail" Binding="{Binding Detail}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+
 
             <TabItem Header="Text Report">
                 <TextBox Name="TxtFullReport" IsReadOnly="True" FontFamily="Consolas" FontSize="12"
@@ -6262,6 +6402,11 @@ function Show-ScriptAnalysisDialog {
     $gridCommands    = $dlg.FindName("GridCommands")
     $gridDiagnostics = $dlg.FindName("GridDiagnostics")
     $txtFullReport   = $dlg.FindName("TxtFullReport")
+
+    $gridSecurity       = $dlg.FindName("GridSecurity")
+    $txtSecRiskHeader   = $dlg.FindName("TxtSecRiskHeader")
+    $txtSecCapabilities = $dlg.FindName("TxtSecCapabilities")
+
     $btnInsertReq    = $dlg.FindName("BtnInsertRequires")
     $btnRefreshAna   = $dlg.FindName("BtnRefreshAnalysis")
     $btnCopyReport   = $dlg.FindName("BtnCopyReport")
@@ -6272,6 +6417,14 @@ function Show-ScriptAnalysisDialog {
     $gridCommands.ItemsSource    = $analysis.Commands
     $gridDiagnostics.ItemsSource = $analysis.Diagnostics
     $txtFullReport.Text          = $analysis.TextReport
+    
+    $gridSecurity.ItemsSource = $analysis.SecurityFindings
+    $txtSecRiskHeader.Text    = "Overall Risk: $($analysis.SecurityRiskLevel) ($($analysis.SecurityFindings.Count) finding(s))"
+    if ($analysis.SecurityCapabilities.Count -gt 0) {
+        $txtSecCapabilities.Text = "What this script does: " + ($analysis.SecurityCapabilities -join " | ")
+    } else {
+        $txtSecCapabilities.Text = "What this script does: No high-risk capabilities detected by static AST/pattern rules."
+    }
 
     # Focus Errors & Variables tab automatically if syntax errors or unused variables exist
     if ($analysis.Errors.Count -gt 0 -or ($analysis.Modules.Count -eq 0 -and $analysis.UnusedVars.Count -gt 0)) {
@@ -6311,6 +6464,23 @@ function Show-ScriptAnalysisDialog {
     })
 
     $gridDiagnostics.Add_MouseDoubleClick({
+        $sel = $this.SelectedItem
+        $ctx = $Script:AnalysisContext
+        if ($null -ne $sel -and $sel.Line -gt 0 -and $null -ne $ctx -and $null -ne $ctx.Editor) {
+            $ed = $ctx.Editor
+            if ($null -ne $ctx.Tab -and $Tabs.Items.Contains($ctx.Tab)) {
+                $Tabs.SelectedItem = $ctx.Tab
+            }
+            $ln = [Math]::Min([int]$sel.Line, $ed.LineCount)
+            $lineObj = $ed.Document.GetLineByNumber($ln)
+            $ed.Select($lineObj.Offset, $lineObj.Length)
+            $ed.ScrollToLine($ln)
+            [void]$Window.Activate()
+            [void]$ed.Focus()
+        }
+    })
+
+    $gridSecurity.Add_MouseDoubleClick({
         $sel = $this.SelectedItem
         $ctx = $Script:AnalysisContext
         if ($null -ne $sel -and $sel.Line -gt 0 -and $null -ne $ctx -and $null -ne $ctx.Editor) {
@@ -6577,6 +6747,7 @@ Sync-MinIseUninstallRegistry
         } catch {}
     }
 }
+
 
 
 
