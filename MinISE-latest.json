@@ -1,9 +1,9 @@
 {
-  "version": "2.27",
+  "version": "2.28",
   "fileName": "MinISE.ps1",
-  "sha256": "B1427BB1B32B96E6E9CD46BBC3D1E1EB1C55DCE5E7E5DBBA9BD2897A541F30D6",
+  "sha256": "36D94F7485D08C998476AE12CC19852AC6225A14B9C5A16A605677A014219C67",
   "iconSha256": "8D0842BC6728BF4002B4CC462A62F22C16FACC476C75885BF2BEF808C4709A9A",
-  "publishedAt": "2027-01-02T08:44:40Z",
+  "publishedAt": "2027-01-02T11:54:03Z",
   "downloadUrl": "https://github.com/coworkom/MinISE/releases/latest/download/MinISE.ps1",
-  "notes": "Release MinISE v2.27"
+  "notes": "Release MinISE v2.28"
 }

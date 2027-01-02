@@ -22,7 +22,7 @@ param(
     [string[]]$FilePath
 )
 
-$Script:AppVersion = "2.27"
+$Script:AppVersion = "2.28"
 # Automatically hand off to the user-level update (%LocalAppData%) if newer than Program Files
 $userMinIse = Join-Path -Path $env:LOCALAPPDATA -ChildPath "MinISE\MinISE.ps1"
 if (-not [string]::IsNullOrWhiteSpace($PSCommandPath) -and
@@ -1331,6 +1331,43 @@ $AdminTitleTag = if ($Script:IsAdmin) { " [ADMIN]" } else { "" }
                         <TextBlock Text="Commands" Margin="4,0,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
                 </ToggleButton>
+                <Separator/>
+                <Button Name="BtnLayoutTopBottom" ToolTip="Show Script Pane Top (Horizontal Split)" Padding="5,4" Margin="1">
+                    <Canvas Width="16" Height="16">
+                        <Rectangle Width="14" Height="12" Canvas.Left="1" Canvas.Top="2" Fill="White" Stroke="#4A5568" StrokeThickness="1.2"/>
+                        <Rectangle Width="12" Height="4" Canvas.Left="2" Canvas.Top="9" Fill="#012456"/>
+                        <Line X1="1" Y1="8.5" X2="15" Y2="8.5" Stroke="#4A5568" StrokeThickness="1"/>
+                    </Canvas>
+                </Button>
+                <Button Name="BtnLayoutSideBySide" ToolTip="Show Script Pane Left (Vertical Split)" Padding="5,4" Margin="1">
+                    <Canvas Width="16" Height="16">
+                        <Rectangle Width="14" Height="12" Canvas.Left="1" Canvas.Top="2" Fill="White" Stroke="#4A5568" StrokeThickness="1.2"/>
+                        <Rectangle Width="5" Height="10" Canvas.Left="9" Canvas.Top="3" Fill="#012456"/>
+                        <Line X1="8.5" Y1="2" X2="8.5" Y2="14" Stroke="#4A5568" StrokeThickness="1"/>
+                    </Canvas>
+                </Button>
+                <Button Name="BtnLayoutFullScript" ToolTip="Maximize Script Pane (Hide Console)" Padding="5,4" Margin="1">
+                    <Canvas Width="16" Height="16">
+                        <Rectangle Width="14" Height="12" Canvas.Left="1" Canvas.Top="2" Fill="White" Stroke="#4A5568" StrokeThickness="1.2"/>
+                        <Rectangle Width="12" Height="2.5" Canvas.Left="2" Canvas.Top="3" Fill="#2B6CB0"/>
+                    </Canvas>
+                </Button>
+                <Separator/>
+                <Button Name="BtnExtPs7" ToolTip="Start PowerShell 7 in External Window" Padding="5,4" Margin="1">
+                    <Canvas Width="16" Height="16">
+                        <Rectangle Width="14" Height="12" Canvas.Left="1" Canvas.Top="2" RadiusX="1.5" RadiusY="1.5" Fill="#012456" Stroke="#1A4373" StrokeThickness="1"/>
+                        <Path Data="M 4,6 L 7.5,8.5 L 4,11 M 8.5,11 L 12,11" Stroke="White" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                    </Canvas>
+                </Button>
+                <Button Name="BtnRemotePs7" ToolTip="New Remote PowerShell 7 Session (Enter-PSSession)" Padding="5,4" Margin="1">
+                    <Canvas Width="16" Height="16">
+                        <Rectangle Width="12" Height="9" Canvas.Left="2" Canvas.Top="2" RadiusX="1" RadiusY="1" Fill="#2B6CB0" Stroke="#1A4373" StrokeThickness="1"/>
+                        <Path Data="M 4.5,5 L 7,6.7 L 4.5,8.4" Stroke="White" StrokeThickness="1.3"/>
+                        <Line X1="8" Y1="11" X2="8" Y2="13.5" Stroke="#4A5568" StrokeThickness="1.5"/>
+                        <Line X1="4" Y1="13.5" X2="12" Y2="13.5" Stroke="#4A5568" StrokeThickness="1.5"/>
+                    </Canvas>
+                </Button>
+                <Separator/>
                 <Button Name="BtnAdminMode" ToolTip="Switch User / Admin Mode" Padding="7,4" Margin="2,1">
                     <StackPanel Orientation="Horizontal">
                         <Canvas Width="16" Height="16">
@@ -1400,26 +1437,45 @@ $AdminTitleTag = if ($Script:IsAdmin) { " [ADMIN]" } else { "" }
                 <ColumnDefinition Name="CmdPaneCol" Width="0"/>
             </Grid.ColumnDefinitions>
 
-            <Grid Grid.Column="0">
+            <Grid Name="WorkGrid" Grid.Column="0">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="2*"/>
-                    <RowDefinition Height="6"/>
-                    <RowDefinition Height="1*"/>
+                    <RowDefinition Name="WorkRowScript" Height="2*"/>
+                    <RowDefinition Name="WorkRowSplitter" Height="6"/>
+                    <RowDefinition Name="WorkRowConsole" Height="1*"/>
                 </Grid.RowDefinitions>
-                <TabControl Name="Tabs" Grid.Row="0" Background="White" BorderBrush="#CCCCCC" BorderThickness="1" Margin="4,4,4,0"/>
-                <GridSplitter Grid.Row="1" Height="6" HorizontalAlignment="Stretch" Background="#E1E1E1"/>
-                <Border Grid.Row="2" BorderBrush="#CCCCCC" BorderThickness="1" Margin="4,0,4,4" Background="#012456">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Name="WorkColScript" Width="*"/>
+                    <ColumnDefinition Name="WorkColSplitter" Width="0"/>
+                    <ColumnDefinition Name="WorkColConsole" Width="0"/>
+                </Grid.ColumnDefinitions>
+                <TabControl Name="Tabs" Grid.Row="0" Grid.Column="0" Background="White" BorderBrush="#CCCCCC" BorderThickness="1" Margin="4,4,4,0"/>
+                <GridSplitter Name="WorkSplitter" Grid.Row="1" Grid.Column="0" Height="6" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="#E1E1E1"/>
+                <Border Name="ConsoleBorder" Grid.Row="2" Grid.Column="0" BorderBrush="#CCCCCC" BorderThickness="1" Margin="4,0,4,4" Background="#012456">
                     <Grid>
                         <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <RichTextBox Name="ConsoleBox" Grid.Row="0" Background="#012456" Foreground="#EEEDF0"
+                        <Border Name="ScriptRestoreBar" Grid.Row="0" Background="#F0F2F5" BorderBrush="#CCCCCC" BorderThickness="0,0,0,1" Padding="6,2" Visibility="Collapsed">
+                            <DockPanel LastChildFill="False">
+                                <Button Name="BtnRestoreScript" DockPanel.Dock="Right" Padding="6,1" Background="#FFFFFF" BorderBrush="#B8C0CC" ToolTip="Show Script Pane">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="Script" Foreground="#1A202C" FontSize="12" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                        <Canvas Width="14" Height="14">
+                                            <Ellipse Width="12" Height="12" Canvas.Left="1" Canvas.Top="1" Fill="#EBF4FF" Stroke="#2B6CB0" StrokeThickness="1"/>
+                                            <Path Data="M 4.2,5.8 L 7,8.8 L 9.8,5.8" Stroke="#2B6CB0" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                        </Canvas>
+                                    </StackPanel>
+                                </Button>
+                            </DockPanel>
+                        </Border>
+                        <RichTextBox Name="ConsoleBox" Grid.Row="1" Background="#012456" Foreground="#EEEDF0"
                                      FontFamily="Consolas" FontSize="13.5" IsReadOnly="True"
                                      IsUndoEnabled="False" UndoLimit="0"
                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                                      BorderThickness="0" Padding="8,8,8,2"/>
-                        <DockPanel Grid.Row="1" Background="#011B40" Margin="0">
+                        <DockPanel Grid.Row="2" Background="#011B40" Margin="0">
                             <TextBlock DockPanel.Dock="Left" Text="PS7&gt; " Foreground="#00FFFF"
                                        FontFamily="Consolas" FontSize="13.5" FontWeight="Bold"
                                        VerticalAlignment="Top" Padding="8,4,2,4"/>
@@ -2811,14 +2867,10 @@ function Invoke-MinIseUpdateCheck {
             $icoExpSha = if ($remote.PSObject.Properties['iconSha256']) { [string]$remote.iconSha256 } else { "" }
             [void](Sync-MiIconAsset -BaseClean $baseClean -TargetDir $AppDir -ExpectedSha $icoExpSha -Headers $ghHeaders -ExtraDir $DownloadDir -ForceIfNoHash)
 
-            $selfUpdated = $false
             if (-not [string]::IsNullOrWhiteSpace($PSCommandPath) -and (Test-Path -LiteralPath $PSCommandPath)) {
                 try {
                     Copy-Item -LiteralPath $tmpScript -Destination $PSCommandPath -Force -ErrorAction Stop
                     Unblock-File -LiteralPath $PSCommandPath -ErrorAction SilentlyContinue
-                    if (-not $remote.sha256 -or ((Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash -ieq ([string]$remote.sha256).Trim())) {
-                        $selfUpdated = $true
-                    }
                 } catch {}
             }
         } finally {
@@ -4215,6 +4267,11 @@ function Format-DetailedErrorRecord {
     $sb = New-Object System.Text.StringBuilder
     $inv = $Err.InvocationInfo
     $msg = if ($Err.Exception) { $Err.Exception.Message } else { $Err.ToString() }
+
+    if ($Err.Exception -is [System.Management.Automation.RemoteException] -and
+        $Err.FullyQualifiedErrorId -match '^NativeCommandError') {
+        return $msg.TrimEnd()
+    }
 
     if ($null -ne $inv -and $inv.ScriptLineNumber -gt 0) {
         $isExternalFile = (-not [string]::IsNullOrWhiteSpace($inv.ScriptName)) -and ($inv.ScriptName -ne "MinISE.ps1")
@@ -6725,6 +6782,160 @@ $Window.Add_Loaded({
     }
 })
 Sync-MinIseUninstallRegistry
+# --- v2.28: Pane Layouts, Script Restore Bar, External PS7 & Remote PS7 ---
+$WorkRowScript       = $Window.FindName("WorkRowScript")
+$WorkRowSplitter     = $Window.FindName("WorkRowSplitter")
+$WorkRowConsole      = $Window.FindName("WorkRowConsole")
+$WorkColScript       = $Window.FindName("WorkColScript")
+$WorkColSplitter     = $Window.FindName("WorkColSplitter")
+$WorkColConsole      = $Window.FindName("WorkColConsole")
+$WorkSplitter        = $Window.FindName("WorkSplitter")
+$ConsoleBorder       = $Window.FindName("ConsoleBorder")
+$ScriptRestoreBar    = $Window.FindName("ScriptRestoreBar")
+$BtnRestoreScript    = $Window.FindName("BtnRestoreScript")
+$BtnLayoutTopBottom  = $Window.FindName("BtnLayoutTopBottom")
+$BtnLayoutSideBySide = $Window.FindName("BtnLayoutSideBySide")
+$BtnLayoutFullScript = $Window.FindName("BtnLayoutFullScript")
+$BtnExtPs7           = $Window.FindName("BtnExtPs7")
+$BtnRemotePs7        = $Window.FindName("BtnRemotePs7")
+
+$Script:PaneLayoutMode = 'TopBottom'
+
+function Set-MinIseLayout {
+    param([ValidateSet('TopBottom','SideBySide','FullScript')][string]$Mode)
+    $Script:PaneLayoutMode = $Mode
+    $ScriptRestoreBar.Visibility = [System.Windows.Visibility]::Collapsed
+    if ($Mode -eq 'TopBottom') {
+        $WorkRowScript.Height   = New-Object System.Windows.GridLength(2, [System.Windows.GridUnitType]::Star)
+        $WorkRowSplitter.Height = New-Object System.Windows.GridLength(6)
+        $WorkRowConsole.Height  = New-Object System.Windows.GridLength(1, [System.Windows.GridUnitType]::Star)
+        $WorkColScript.Width    = New-Object System.Windows.GridLength(1, [System.Windows.GridUnitType]::Star)
+        $WorkColSplitter.Width  = New-Object System.Windows.GridLength(0)
+        $WorkColConsole.Width   = New-Object System.Windows.GridLength(0)
+        [System.Windows.Controls.Grid]::SetRow($Tabs, 0); [System.Windows.Controls.Grid]::SetColumn($Tabs, 0)
+        [System.Windows.Controls.Grid]::SetRow($WorkSplitter, 1); [System.Windows.Controls.Grid]::SetColumn($WorkSplitter, 0)
+        [System.Windows.Controls.Grid]::SetRow($ConsoleBorder, 2); [System.Windows.Controls.Grid]::SetColumn($ConsoleBorder, 0)
+        $WorkSplitter.Width = [double]::NaN; $WorkSplitter.Height = 6
+        $WorkSplitter.ResizeDirection = [System.Windows.Controls.GridResizeDirection]::Rows
+        $WorkSplitter.Visibility  = [System.Windows.Visibility]::Visible
+        $ConsoleBorder.Visibility = [System.Windows.Visibility]::Visible
+        $Tabs.Margin          = New-Object System.Windows.Thickness(4,4,4,0)
+        $ConsoleBorder.Margin = New-Object System.Windows.Thickness(4,0,4,4)
+    } elseif ($Mode -eq 'SideBySide') {
+        $WorkRowScript.Height   = New-Object System.Windows.GridLength(1, [System.Windows.GridUnitType]::Star)
+        $WorkRowSplitter.Height = New-Object System.Windows.GridLength(0)
+        $WorkRowConsole.Height  = New-Object System.Windows.GridLength(0)
+        $WorkColScript.Width    = New-Object System.Windows.GridLength(1, [System.Windows.GridUnitType]::Star)
+        $WorkColSplitter.Width  = New-Object System.Windows.GridLength(6)
+        $WorkColConsole.Width   = New-Object System.Windows.GridLength(1, [System.Windows.GridUnitType]::Star)
+        [System.Windows.Controls.Grid]::SetRow($Tabs, 0); [System.Windows.Controls.Grid]::SetColumn($Tabs, 0)
+        [System.Windows.Controls.Grid]::SetRow($WorkSplitter, 0); [System.Windows.Controls.Grid]::SetColumn($WorkSplitter, 1)
+        [System.Windows.Controls.Grid]::SetRow($ConsoleBorder, 0); [System.Windows.Controls.Grid]::SetColumn($ConsoleBorder, 2)
+        $WorkSplitter.Height = [double]::NaN; $WorkSplitter.Width = 6
+        $WorkSplitter.ResizeDirection = [System.Windows.Controls.GridResizeDirection]::Columns
+        $WorkSplitter.Visibility  = [System.Windows.Visibility]::Visible
+        $ConsoleBorder.Visibility = [System.Windows.Visibility]::Visible
+        $Tabs.Margin          = New-Object System.Windows.Thickness(4,4,0,4)
+        $ConsoleBorder.Margin = New-Object System.Windows.Thickness(0,4,4,4)
+    } else {
+        $WorkRowScript.Height   = New-Object System.Windows.GridLength(1, [System.Windows.GridUnitType]::Star)
+        $WorkRowSplitter.Height = New-Object System.Windows.GridLength(0)
+        $WorkRowConsole.Height  = New-Object System.Windows.GridLength(0)
+        $WorkColScript.Width    = New-Object System.Windows.GridLength(1, [System.Windows.GridUnitType]::Star)
+        $WorkColSplitter.Width  = New-Object System.Windows.GridLength(0)
+        $WorkColConsole.Width   = New-Object System.Windows.GridLength(0)
+        [System.Windows.Controls.Grid]::SetRow($Tabs, 0); [System.Windows.Controls.Grid]::SetColumn($Tabs, 0)
+        $WorkSplitter.Visibility  = [System.Windows.Visibility]::Collapsed
+        $ConsoleBorder.Visibility = [System.Windows.Visibility]::Collapsed
+        $Tabs.Margin = New-Object System.Windows.Thickness(4)
+    }
+}
+
+$Tabs.Add_SizeChanged({
+    if ($Script:PaneLayoutMode -eq 'TopBottom') {
+        $ScriptRestoreBar.Visibility = if ($Tabs.ActualHeight -lt 24) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    } elseif ($Script:PaneLayoutMode -eq 'SideBySide') {
+        $ScriptRestoreBar.Visibility = if ($Tabs.ActualWidth -lt 24) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
+})
+
+$BtnRestoreScript.Add_Click({ Set-MinIseLayout -Mode $Script:PaneLayoutMode })
+$BtnLayoutTopBottom.Add_Click({ Set-MinIseLayout -Mode 'TopBottom' })
+$BtnLayoutSideBySide.Add_Click({ Set-MinIseLayout -Mode 'SideBySide' })
+$BtnLayoutFullScript.Add_Click({ Set-MinIseLayout -Mode 'FullScript' })
+
+$BtnExtPs7.Add_Click({
+    $wd = (Get-Location).Path
+    try {
+        $cur = $Tabs.SelectedItem
+        if ($cur -and $cur.Tag -and $cur.Tag.FilePath -and (Test-Path -LiteralPath $cur.Tag.FilePath)) {
+            $wd = Split-Path -Path $cur.Tag.FilePath -Parent
+        }
+    } catch {}
+    $pwshExe = (Get-Process -Id $PID).Path
+    Start-Process -FilePath $pwshExe -ArgumentList @('-NoExit') -WorkingDirectory $wd
+})
+
+$BtnRemotePs7.Add_Click({
+    $dlg = New-Object System.Windows.Window
+    $dlg.Title = "New Remote PowerShell 7 Session"
+    $dlg.Width = 420; $dlg.SizeToContent = 'Height'
+    $dlg.WindowStartupLocation = 'CenterOwner'; $dlg.Owner = $Window
+    $dlg.ResizeMode = 'NoResize'; $dlg.Background = '#F5F6F7'
+
+    $g = New-Object System.Windows.Controls.Grid
+    $g.Margin = New-Object System.Windows.Thickness(14)
+    0..3 | ForEach-Object { [void]$g.RowDefinitions.Add((New-Object System.Windows.Controls.RowDefinition -Property @{ Height = 'Auto' })) }
+    [void]$g.ColumnDefinitions.Add((New-Object System.Windows.Controls.ColumnDefinition -Property @{ Width = '110' }))
+    [void]$g.ColumnDefinitions.Add((New-Object System.Windows.Controls.ColumnDefinition -Property @{ Width = '*' }))
+
+    $lblHost = New-Object System.Windows.Controls.TextBlock -Property @{ Text = 'Computer:'; VerticalAlignment = 'Center'; Margin = '0,0,8,8' }
+    $txtHost = New-Object System.Windows.Controls.TextBox -Property @{ Height = 26; Margin = '0,0,0,8'; VerticalContentAlignment = 'Center' }
+    [System.Windows.Controls.Grid]::SetRow($lblHost, 0); [System.Windows.Controls.Grid]::SetColumn($lblHost, 0)
+    [System.Windows.Controls.Grid]::SetRow($txtHost, 0); [System.Windows.Controls.Grid]::SetColumn($txtHost, 1)
+
+    $lblUser = New-Object System.Windows.Controls.TextBlock -Property @{ Text = 'User name:'; VerticalAlignment = 'Center'; Margin = '0,0,8,8' }
+    $txtUser = New-Object System.Windows.Controls.TextBox -Property @{ Height = 26; Margin = '0,0,0,8'; VerticalContentAlignment = 'Center' }
+    [System.Windows.Controls.Grid]::SetRow($lblUser, 1); [System.Windows.Controls.Grid]::SetColumn($lblUser, 0)
+    [System.Windows.Controls.Grid]::SetRow($txtUser, 1); [System.Windows.Controls.Grid]::SetColumn($txtUser, 1)
+
+    $lblHint = New-Object System.Windows.Controls.TextBlock -Property @{
+        Text = 'Leave User name blank to use current credentials. Password will be prompted on connect.'
+        TextWrapping = 'Wrap'; Foreground = '#4A5568'; FontSize = 11.5; Margin = '0,2,0,12'
+    }
+    [System.Windows.Controls.Grid]::SetRow($lblHint, 2); [System.Windows.Controls.Grid]::SetColumnSpan($lblHint, 2)
+
+    $sp = New-Object System.Windows.Controls.StackPanel -Property @{ Orientation = 'Horizontal'; HorizontalAlignment = 'Right' }
+    $btnOk = New-Object System.Windows.Controls.Button -Property @{ Content = 'Connect'; Width = 86; Height = 26; Margin = '0,0,8,0'; IsDefault = $true }
+    $btnCa = New-Object System.Windows.Controls.Button -Property @{ Content = 'Cancel'; Width = 86; Height = 26; IsCancel = $true }
+    [void]$sp.Children.Add($btnOk); [void]$sp.Children.Add($btnCa)
+    [System.Windows.Controls.Grid]::SetRow($sp, 3); [System.Windows.Controls.Grid]::SetColumnSpan($sp, 2)
+
+    $btnOk.Add_Click({
+        $h = $txtHost.Text.Trim()
+        if ([string]::IsNullOrWhiteSpace($h)) { return }
+        $u = $txtUser.Text.Trim()
+        $hEsc = $h.Replace("'", "''")
+        $cmd  = if ([string]::IsNullOrWhiteSpace($u)) {
+            "Enter-PSSession -ComputerName '$hEsc'"
+        } else {
+            $uEsc = $u.Replace("'", "''")
+            "Enter-PSSession -ComputerName '$hEsc' -Credential '$uEsc'"
+        }
+        $pwshExe = (Get-Process -Id $PID).Path
+        Start-Process -FilePath $pwshExe -ArgumentList @('-NoExit', '-Command', $cmd)
+        $dlg.DialogResult = $true
+        $dlg.Close()
+    })
+
+    [void]$g.Children.Add($lblHost); [void]$g.Children.Add($txtHost)
+    [void]$g.Children.Add($lblUser); [void]$g.Children.Add($txtUser)
+    [void]$g.Children.Add($lblHint); [void]$g.Children.Add($sp)
+    $dlg.Content = $g
+    $dlg.Add_ContentRendered({ [void]$txtHost.Focus() })
+    [void]$dlg.ShowDialog()
+})
+# --- End v2.28 ---
 [void]$Window.ShowDialog()
 
 } finally {
