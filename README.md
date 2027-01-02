@@ -5,7 +5,7 @@
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D6)
 ![PowerShell](https://img.shields.io/badge/PowerShell-7%2B-5391FE)
 
-Lightweight, portable PowerShell 7 ISE replacement built with WPF and AvalonEdit. No Electron, no heavy installer: designed by a sysadmin for servers and domain-joined workstations.
+Lightweight, portable PowerShell 7 ISE replacement built with WPF and AvalonEdit. No Electron, no heavy installer: designed by a sysadmin for servers, domain-joined machines, and standalone PCs.
 
 <p align="center">
   <img src="screenshots/minise-main.png" alt="MinISE main interface" width="850" />
