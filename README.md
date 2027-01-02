@@ -1,6 +1,15 @@
 # MinISE
 
-Lightweight, portable PowerShell 7 ISE replacement built with WPF and AvalonEdit. No Electron, no heavy installer — designed by a sysadmin for servers and domain-joined workstations.
+![License](https://img.shields.io/github/license/coworkom/MinISE)
+![Release](https://img.shields.io/github/v/release/coworkom/MinISE)
+![Platform](https://img.shields.io/badge/platform-Windows-0078D6)
+![PowerShell](https://img.shields.io/badge/PowerShell-7%2B-5391FE)
+
+Lightweight, portable PowerShell 7 ISE replacement built with WPF and AvalonEdit. No Electron, no heavy installer: designed by a sysadmin for servers and domain-joined workstations.
+
+<p align="center">
+  <img src="screenshots/minise-main.png" alt="MinISE main interface" width="850" />
+</p>
 
 > **Why not VS Code?** VS Code is brilliant for full development workflows, and MinISE isn't trying to replace it. MinISE is built for sysadmins who want an instant, portable, single-file editor to run, inspect, and troubleshoot PowerShell 7 scripts directly on servers without installing a heavy IDE.
 
@@ -14,13 +23,13 @@ Installs into `%LOCALAPPDATA%\MinISE`, creates Desktop and Start Menu shortcuts,
 
 ## Design Choices (Sysadmin-First)
 
-- **Single-file architecture (`MinISE.ps1`)** — A deliberate choice for portability, integrity, and enterprise deployment:
+- **Single-file architecture (`MinISE.ps1`)**: A deliberate choice for portability, integrity, and enterprise deployment:
   - One exact **SHA-256** hash verified by the installer and auto-updater against `MinISE-latest.json`.
   - One `.ps1` file to transfer and **Authenticode-sign** internally in production environments (no tree of `.psm1`/`.psd1` modules to juggle and re-sign on every update).
-  - Inline C# keeps the WPF/AvalonEdit UI responsive without shipping extra compiled DLLs.
-- **Built-in `RunAs` / User–Admin toggle** — Switching Active Directory accounts works smoothly with **KeePass Auto-Type**, where Windows' standard `Shift + right-click` is often awkward or unusable on domain-joined workstations and servers.
-- **Resource monitor bar (CPU / RAM / NET)** — Lets you keep an eye on system load while running heavy scripts or remote jobs without jumping back and forth to Task Manager.
-- **Plain-text & auditable** — Unlike Microsoft's proprietary PowerShell ISE, the entire source is readable plain text.
+  - Inline C# (`Add-Type`) keeps the WPF/AvalonEdit UI responsive without shipping extra compiled DLLs. *(Note: on locked-down machines, compiling inline C# from an unsigned script can trigger EDR/AppLocker alerts; Authenticode-signing the script internally or waiting for signed public releases is recommended for strict environments.)*
+- **Built-in `RunAs` / User-Admin toggle**: Switching Active Directory accounts works smoothly with **KeePass Auto-Type**, where Windows' standard `Shift + right-click` is often awkward or unusable on domain-joined workstations and servers.
+- **Resource monitor bar (CPU / RAM / NET)**: Lets you keep an eye on system load while running heavy scripts or remote jobs without jumping back and forth to Task Manager.
+- **Plain-text & auditable**: Unlike Microsoft's proprietary PowerShell ISE, the entire source is readable plain text.
 
 ## Features
 
@@ -52,7 +61,7 @@ Installs into `%LOCALAPPDATA%\MinISE`, creates Desktop and Start Menu shortcuts,
 
 ### Switching Accounts & Elevation (`User / Admin` & `RunAs`)
 - Click the **User / Admin** button to relaunch MinISE in the opposite elevation mode (standard user ↔ Administrator).
-- Use the **RunAs** menu to start MinISE under another Active Directory account — designed to work reliably with **KeePass Auto-Type** on domain-joined machines. The active AD account is displayed in the title bar.
+- Use the **RunAs** menu to start MinISE under another Active Directory account, designed to work reliably with **KeePass Auto-Type** on domain-joined machines. The active AD account is displayed in the title bar.
 
 ### Analysing a Script
 - Open the **Script Analysis** panel to inspect external modules, commands used, and syntax errors in the current tab.
@@ -91,16 +100,11 @@ Installs into `%LOCALAPPDATA%\MinISE`, creates Desktop and Start Menu shortcuts,
   pwsh -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\MinISE\uninstall.ps1"
   ```
   *Options:*
-  - `-KeepData` — Keep local configuration and data files.
-  - `-Force` — Skip confirmation prompts.
-  - `-PauseOnExit` — Keep the console window open after completion.
+  - `-KeepData`: Keep local configuration and data files.
+  - `-Force`: Skip confirmation prompts.
+  - `-PauseOnExit`: Keep the console window open after completion.
 
-## Screenshots
-
-### Main Interface
-<p align="center">
-  <img src="screenshots/minise-main.png" alt="MinISE main interface" width="850" />
-</p>
+## More Screenshots
 
 ### Execution & Commands Bank
 <table>
@@ -169,4 +173,3 @@ Installs into `%LOCALAPPDATA%\MinISE`, creates Desktop and Start Menu shortcuts,
     </td>
   </tr>
 </table>
-
